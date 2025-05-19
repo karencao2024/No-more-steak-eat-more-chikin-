@@ -10,6 +10,7 @@ Aruesha Srivastava, Grace To, Karen Cao
 
 ## Section 1: Gameplay
 Our game “No More Steak, Eat More Chicken” utilizes the player, a cow, which starts at the bottom left corner of the screen and has to go through various obstacles to reach the end, its wife, and win the game. The concept is based on a cow escaping a farm, with opponent farmers integrated throughout the game as shooters, stationary obstacles, and moving farmers. The game progresses with the player needing to reach the end of the game by passing through and avoiding obstacles (bullets, spikes, farmers). The player wins if they reach the end of the game (the wife), and loses if they use up all their hearts in a health bar. The player starts with 3 hearts, and they progressively lose hearts as they collide with obstacles or get shot (-1 heart lost, respectively). Whenever a cow loses a heart, it will be immobile for 1 second of downtime. The goal of the game is for the cow to reach its wife in a minimal amount of time, with the player able to see their time score on the side. To aid the player, the game also has a dash point feature (used by pressing the “D” key) with the player having a maximum of 3 dash points, which get accumulated as they slide through mud (+1 dash point per mud slide), with the mud placed in difficult locations on platforms across the game’s course. The player is free to use the dash point to (a) speed up for a 1-second interval at any point of the game or (b) use a dash point to trample over a moving farmer opponent (these moving farmers won’t be shooting but rather holding forks).
+
 The keyboard will be the controller and main outlet for the user to interact with the game. The arrow keys will move the cow left and right, and the space bar will allow the cow to jump. The down key can be used to duck bullets, and the “D” key can be used to use dash points. We will be using our sprites for the graphics, which will include the user’s cow and the enemy farmers. For bullets and platforms, we will use polygons like rectangles. Our game will incorporate the physics engine by emulating realistic jumps with the gravity force and landing on platforms and acceleration through mud. We will also incorporate collision detection between the cow and its enemy, enemy bullets, and spikes. 
 
 
@@ -40,6 +41,7 @@ The keyboard will be the controller and main outlet for the user to interact wit
 
 ## Section 3: Timeline
 Our timeline includes checkpoints where the team will ensure priorities are finished, with the final checkpoint required to have a functioning game:
+
 [May 17th – May 25th, 2025]: Priority 1 features work period
 - Priority 1 Checkpoint [May 25th, 2025]: Features designated as priority 1 must be completed by each team member
 
