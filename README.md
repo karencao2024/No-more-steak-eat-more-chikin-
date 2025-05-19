@@ -52,7 +52,8 @@ Our timeline includes checkpoints where the team will ensure priorities are fini
 - Priorities 3 & 4 Checkpoint [June 5th, 2025]: Features designated as priority 3 & 4 must be completed by each team member
 
 [June 5th – June 8th, 2025]: Game finalization work period
-Final Game Checkpoint [June 8th, 2025]: Full game finished.
+
+[June 8th, 2025]: Full game finished.
 
 
 ## Section 4: Disaster Recovery
