@@ -20,6 +20,9 @@ const double GRAVITATIONAL_ACCEL =
     9.8 * 20; // multiply by 20 to account for pixel size
 
 const char *PLAYER_INFO = "player";
+const double PLAYER_DEFAULT_SPEED = 150;
+const vector_t PLAYER_JUMP_IMPULSE = {.x = 0, .y = 10000};
+
 const color_t COW_COLOR = (color_t){1, 1, 1}; // white
 const double COW_WIDTH = 671 / 3;
 const double COW_HEIGHT = 424 / 3;
@@ -47,19 +50,29 @@ struct state {
 };
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
-  // TODO
+  body_t *player = state->player;
+  vector_t vel = body_get_velocity(player);
   if (type == KEY_PRESSED && type != KEY_RELEASED) {
     switch (key) {
     case LEFT_ARROW:
+      vel.x = PLAYER_DEFAULT_SPEED * -1;
       break;
     case RIGHT_ARROW:
+      vel.x = PLAYER_DEFAULT_SPEED;
+    
       break;
     case UP_ARROW:
+      body_add_impulse(player, PLAYER_JUMP_IMPULSE);
+      state->on_platform = false;
       break;
     case DOWN_ARROW:
       break;
     }
+  } else {
+    vel.x = 0;
+    vel.y = 0;
   }
+  body_set_velocity(player, vel);
 }
 
 void update_player(state_t *state) {
@@ -74,7 +87,6 @@ void update_player(state_t *state) {
 }
 
 // body1 is the player
-
 void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
                                 void *aux, double force_const) {
   if (axis.x == 0 && axis.y == 1) {                              
@@ -89,6 +101,7 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
   }
 }
 
+// * OBSTACLES 
 void make_platform(state_t *state, vector_t platform_center) {
   body_t *platform = shape_make_rectangle(MAX.x, PLATFORM_HEIGHT, PLATFORM_MASS,
                                           PLATFORM_COLOR, platform_center,
@@ -99,6 +112,7 @@ void make_platform(state_t *state, vector_t platform_center) {
   asset_make_image_with_body(PLATFORM_PATH, platform); // abstract out file
 }
 
+// * EMSCRIPTEN
 state_t *emscripten_init() {
   asset_cache_init();
   sdl_init(MIN, MAX);
@@ -120,7 +134,7 @@ state_t *emscripten_init() {
   vector_t platform_center = {.x = CENTER.x, .y = 250};
   make_platform(state, platform_center);
 
-  // sdl_on_key((key_handler_t)on_key);
+  sdl_on_key((key_handler_t)on_key);
   return state;
 }
 
