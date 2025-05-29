@@ -2,7 +2,6 @@
 
 #include "shape.h"
 
-
 body_t *shape_make_rectangle(size_t w, size_t h, double mass, color_t color,
                              vector_t center, void *info) {
   list_t *c = list_init(4, free);
@@ -33,7 +32,8 @@ body_t *shape_make_rectangle(size_t w, size_t h, double mass, color_t color,
   return rect;
 }
 
-body_t *shape_make_spikes(size_t num_spikes, size_t radius, double mass, color_t color, vector_t center, void *info) {
+body_t *shape_make_spikes(size_t num_spikes, size_t radius, double mass,
+                          color_t color, vector_t center, void *info) {
   size_t x = 0;
   list_t *c = list_init(3 * num_spikes, free);
   for (size_t i = 0; i < num_spikes; i++) {
@@ -46,7 +46,7 @@ body_t *shape_make_spikes(size_t num_spikes, size_t radius, double mass, color_t
     list_add(c, v2);
 
     vector_t *v3 = malloc(sizeof(vector_t));
-    *v3 = (vector_t){x + radius/2, radius};
+    *v3 = (vector_t){x + radius / 2, radius};
     list_add(c, v3);
     x = x + radius;
   }
