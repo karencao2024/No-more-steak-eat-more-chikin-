@@ -74,9 +74,9 @@ void update_player(state_t *state) {
 }
 
 // body1 is the player
+
 void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
                                 void *aux, double force_const) {
-  printf("entered collision\n");
   body_set_velocity(body1, VEC_ZERO);
   vector_t new_centroid = {.x = body_get_centroid(body1).x,
                            .y = body_get_centroid(body2).y +
