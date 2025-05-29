@@ -77,14 +77,16 @@ void update_player(state_t *state) {
 
 void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
                                 void *aux, double force_const) {
-  body_set_velocity(body1, VEC_ZERO);
-  vector_t new_centroid = {.x = body_get_centroid(body1).x,
-                           .y = body_get_centroid(body2).y +
-                                PLATFORM_HEIGHT / 2 + COW_HEIGHT / 2};
-  body_set_centroid(body1, new_centroid);
-  state_t *state = (state_t *)aux;
-  state->on_platform = true;
-  state->current_height = new_centroid.y;
+  if (axis.x == 0 && axis.y == 1) {                              
+    body_set_velocity(body1, VEC_ZERO);
+    vector_t new_centroid = {.x = body_get_centroid(body1).x,
+                            .y = body_get_centroid(body2).y +
+                                  PLATFORM_HEIGHT / 2 + COW_HEIGHT / 2};
+    body_set_centroid(body1, new_centroid);
+    state_t *state = (state_t *)aux;
+    state->on_platform = true;
+    state->current_height = new_centroid.y;
+  }
 }
 
 void make_platform(state_t *state, vector_t platform_center) {
