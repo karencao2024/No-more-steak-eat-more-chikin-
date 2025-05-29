@@ -36,11 +36,19 @@ const color_t PLATFORM_COLOR = (color_t){1, 0, 0}; // red
 const double PLATFORM_MASS = 100000;
 const double PLATFORM_HEIGHT = 50;
 
+const char *SPIKES_INFO = "spikes";
+const color_t SPIKES_COLOR = (color_t){1, 0, 0}; // red
+const double SPIKES_MASS = 10;
+const double SPIKES_WIDTH = 100;
+const double SPIKES_HEIGHT = 50;
+
+const double RESET_BACK = 200;
 const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
 
 const char *BACKGROUND_PATH = "assets/background.png";
 const char *COW_PATH = "assets/chick-fil-a-cow.png";
 const char *PLATFORM_PATH = "assets/black.png";
+const char *SPIKES_PATH = "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes source of file
 
 struct state {
   body_t *player;
@@ -101,6 +109,20 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
   }
 }
 
+void reset_user(body_t *body1, body_t *body2) { 
+  vector_t center = body_get_centroid(body2);
+  double reset_x = center.x - RESET_BACK;
+  double reset_y = center.y;
+  vector_t reset_pos = {.x = reset_x, .y = reset_y};
+  body_set_centroid(body1, reset_pos); 
+}
+
+void reset_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
+                        double force_const) {
+  reset_user(body1, body2);
+}
+
+
 // * OBSTACLES 
 void make_platform(state_t *state, vector_t platform_center) {
   body_t *platform = shape_make_rectangle(MAX.x, PLATFORM_HEIGHT, PLATFORM_MASS,
@@ -110,6 +132,16 @@ void make_platform(state_t *state, vector_t platform_center) {
   create_collision(state->scene, state->player, platform,
                    platform_collision_handler, state, 0, NULL);
   asset_make_image_with_body(PLATFORM_PATH, platform); // abstract out file
+}
+
+void make_spikes(state_t *state, vector_t spikes_center) {
+  body_t *spikes = shape_make_rectangle(SPIKES_WIDTH, SPIKES_HEIGHT, SPIKES_MASS,
+                                          SPIKES_COLOR, spikes_center,
+                                          (void *)SPIKES_INFO);
+  scene_add_body(state->scene, spikes);
+  create_collision(state->scene, state->player, spikes,
+                   reset_user_handler, state, 0, NULL);
+  asset_make_image_with_body(SPIKES_PATH, spikes); 
 }
 
 // * EMSCRIPTEN
@@ -133,6 +165,10 @@ state_t *emscripten_init() {
   // test platform
   vector_t platform_center = {.x = CENTER.x, .y = 250};
   make_platform(state, platform_center);
+
+  // test spikes
+  vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
+  make_spikes(state, spike_center);
 
   sdl_on_key((key_handler_t)on_key);
   return state;
