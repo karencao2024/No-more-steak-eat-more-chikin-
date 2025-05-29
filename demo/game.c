@@ -10,54 +10,41 @@
 #include "collision.h"
 #include "forces.h"
 #include "sdl_wrapper.h"
+#include "shape.h"
 
 const vector_t MIN = {0, 0};
 const vector_t MAX = {1000, 500};
 const vector_t CENTER = {500, 250};
 
-const double GRAVITATIONAL_ACCEL = 9.8 * 20; // multiply by 20 to account for pixel size
+const double GRAVITATIONAL_ACCEL =
+    9.8 * 20; // multiply by 20 to account for pixel size
 
+const char *PLAYER_INFO = "player";
 const color_t COW_COLOR = (color_t){1, 1, 1}; // white
 const double COW_WIDTH = 671 / 3;
 const double COW_HEIGHT = 424 / 3;
 const double COW_MASS = 50;
 
 const color_t GROUND_COLOR = (color_t){0, 0, 0}; // black
-const double GROUND_HEIGHT = 50;
+const double GROUND_MASS = 100000;
+
+const char *PLATFORM_INFO = "platform";
+const color_t PLATFORM_COLOR = (color_t){1, 0, 0}; // red
+const double PLATFORM_MASS = 100000;
+const double PLATFORM_HEIGHT = 50;
 
 const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
 
-const char *BACKGROUND_PATH =
-    "assets/background.png"; 
+const char *BACKGROUND_PATH = "assets/background.png";
 const char *COW_PATH = "assets/chick-fil-a-cow.png";
+const char *PLATFORM_PATH = "assets/black.png";
 
 struct state {
-  body_t *cow; 
+  body_t *player;
   scene_t *scene;
+  bool on_platform;
+  double current_height;
 };
-
-body_t *make_rectangle(size_t w, size_t h, double mass, color_t color, vector_t center) {
-  list_t *c = list_init(4, free);
-  vector_t *v1 = malloc(sizeof(vector_t));
-  *v1 = (vector_t){0, 0};
-  list_add(c, v1);
-
-  vector_t *v2 = malloc(sizeof(vector_t));
-  *v2 = (vector_t){w, 0};
-  list_add(c, v2);
-
-  vector_t *v3 = malloc(sizeof(vector_t));
-  *v3 = (vector_t){w, h};
-  list_add(c, v3);
-
-  vector_t *v4 = malloc(sizeof(vector_t));
-  *v4 = (vector_t){0, h};
-  list_add(c, v4);
-  body_t *rect = body_init(c, mass, color);
-  body_set_centroid(rect, center);
-  return rect;
-}
-
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   // TODO
@@ -75,28 +62,63 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   }
 }
 
-void update_cow(state_t *state) { 
-  vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
-  body_add_force(state->cow, gravity);
-
+void update_player(state_t *state) {
+  if (!state->on_platform) {
+    vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
+    body_add_force(state->player, gravity);
+  } else {
+    vector_t new_center = {.x = body_get_centroid(state->player).x,
+                           .y = state->current_height};
+    body_set_centroid(state->player, new_center);
+  }
 }
 
+// body1 is the player
+void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
+                                void *aux, double force_const) {
+  printf("entered collision\n");
+  body_set_velocity(body1, VEC_ZERO);
+  vector_t new_centroid = {.x = body_get_centroid(body1).x,
+                           .y = body_get_centroid(body2).y +
+                                PLATFORM_HEIGHT / 2 + COW_HEIGHT / 2};
+  body_set_centroid(body1, new_centroid);
+  state_t *state = (state_t *)aux;
+  state->on_platform = true;
+  state->current_height = new_centroid.y;
+}
+
+void make_platform(state_t *state, vector_t platform_center) {
+  body_t *platform = shape_make_rectangle(MAX.x, PLATFORM_HEIGHT, PLATFORM_MASS,
+                                          PLATFORM_COLOR, platform_center,
+                                          (void *)PLATFORM_INFO);
+  scene_add_body(state->scene, platform);
+  create_collision(state->scene, state->player, platform,
+                   platform_collision_handler, state, 0, NULL);
+  asset_make_image_with_body(PLATFORM_PATH, platform); // abstract out file
+}
 
 state_t *emscripten_init() {
   asset_cache_init();
   sdl_init(MIN, MAX);
   state_t *state = malloc(sizeof(state_t));
   state->scene = scene_init();
+  state->on_platform = false;
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
-  asset_make_image(BACKGROUND_PATH, window);  
+  asset_make_image(BACKGROUND_PATH, window);
 
-  body_t *cow = make_rectangle(COW_WIDTH, COW_HEIGHT, COW_MASS, COW_COLOR, START_POS); // hitbox of cow is rectangle
-  state->cow = cow;
+  body_t *cow = shape_make_rectangle(
+      COW_WIDTH, COW_HEIGHT, COW_MASS, COW_COLOR, START_POS,
+      (void *)PLAYER_INFO); // hitbox of cow is rectangle
+  state->player = cow;
   scene_add_body(state->scene, cow);
   asset_make_image_with_body(COW_PATH, cow);
 
-  //sdl_on_key((key_handler_t)on_key);
+  // test platform
+  vector_t platform_center = {.x = CENTER.x, .y = 250};
+  make_platform(state, platform_center);
+
+  // sdl_on_key((key_handler_t)on_key);
   return state;
 }
 
@@ -112,8 +134,7 @@ bool emscripten_main(state_t *state) {
 
   sdl_show();
 
-  // update everything
-  update_cow(state);
+  update_player(state);
   scene_tick(state->scene, dt);
 
   return false;
