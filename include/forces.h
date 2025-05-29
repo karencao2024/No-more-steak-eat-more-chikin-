@@ -109,4 +109,7 @@ void create_destructive_collision(scene_t *scene, body_t *body1, body_t *body2);
 void create_physics_collision(scene_t *scene, body_t *body1, body_t *body2,
                               double elasticity);
 
+
+
+
 #endif // #ifndef __FORCES_H__
