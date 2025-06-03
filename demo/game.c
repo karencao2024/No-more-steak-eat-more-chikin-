@@ -53,8 +53,11 @@ const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
 
 const char *BACKGROUND_PATH = "assets/background.png";
 const char *COW_PATH = "assets/chick-fil-a-cow.png";
+const char *FARMER_PATH = "assets/farmer.png";
+const char *COW_FLIPPED_PATH = "assets/cow_flipped.png";
 const char *PLATFORM_PATH = "assets/black.png";
-const char *SPIKES_PATH = "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes source of file
+const char *SPIKES_PATH = "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes
+                                               // source of file
 
 struct state {
   body_t *player;
@@ -84,7 +87,7 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
         state->prev_key_press = RIGHT_ARROW;
       }
       vel.x = PLAYER_DEFAULT_SPEED;
-    
+
       break;
     case UP_ARROW:
       if (state->on_platform) {
@@ -128,7 +131,7 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
   }
 }
 
-void reset_user(body_t *body1, body_t *body2) { 
+void reset_user(body_t *body1, body_t *body2) {
   vector_t center = body_get_centroid(body2);
   double reset_x = center.x - RESET_BACK;
   double reset_y = center.y;
