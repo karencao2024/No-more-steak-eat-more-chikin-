@@ -48,6 +48,21 @@ const double FARMER_MASS = 10;
 const double FARMER_WIDTH = 50;
 const double FARMER_HEIGHT = 100;
 
+const char *SHOOTING_FARMER_INFO = "shooting";
+const color_t SHOOTING_FARMER_COLOR = (color_t){1, 0, 0}; // red
+const double SHOOTING_FARMER_MASS = 10;
+const double SHOOTING_FARMER_WIDTH = 50;
+const double SHOOTING_FARMER_HEIGHT = 100;
+
+const char *BULLET_INFO = "bullet";
+const color_t BULLET_COLOR = (color_t){0, 1, 0}; 
+const double BULLET_WIDTH = 5;
+const double BULLET_LENGTH = 20;
+const double BULLET_MASS = 10;
+const vector_t BULLET_VEL = {-80, 0};
+const double SPAWN_TIME = 2;
+const double SHOOTING_THRESHOLD = 100;
+
 const double RESET_BACK = 200;
 const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
 
@@ -55,9 +70,11 @@ const char *BACKGROUND_PATH = "assets/background.png";
 const char *COW_PATH = "assets/chick-fil-a-cow.png";
 const char *FARMER_PATH = "assets/farmer.png";
 const char *COW_FLIPPED_PATH = "assets/cow_flipped.png";
+const char *BULLET_PATH = "assets/bullet.png";
 const char *PLATFORM_PATH = "assets/black.png";
-const char *SPIKES_PATH = "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes
-                                               // source of file
+const char *SPIKES_PATH =
+    "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes
+                         // source of file
 
 struct state {
   body_t *player;
@@ -65,6 +82,7 @@ struct state {
   bool on_platform;
   double current_height;
   arrow_key_t prev_key_press;
+  double total_time;
 };
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
@@ -170,6 +188,16 @@ void make_spikes(state_t *state, vector_t spikes_center) {
   asset_make_image_with_body(SPIKES_PATH, spikes);
 }
 
+void make_bullet(state_t *state, vector_t bullet_center) {
+  body_t *bullet =
+      shape_make_rectangle(BULLET_WIDTH, BULLET_LENGTH, BULLET_MASS,
+                           BULLET_COLOR, bullet_center, (void *)BULLET_INFO);
+  body_set_velocity(bullet, BULLET_VEL);
+  scene_add_body(state->scene, bullet);
+  create_destructive_collision(state->scene, bullet, state->player);
+  asset_make_image_with_body(BULLET_PATH, bullet);
+}
+
 void make_farmer(state_t *state, vector_t farmer_center) {
   body_t *farmer =
       shape_make_rectangle(FARMER_WIDTH, FARMER_HEIGHT, FARMER_MASS,
@@ -180,6 +208,24 @@ void make_farmer(state_t *state, vector_t farmer_center) {
   asset_make_image_with_body(FARMER_PATH, farmer);
 }
 
+void make_shooting_farmer(state_t *state, vector_t shooting_farmer_center) {
+  body_t *shooting_farmer =
+      shape_make_rectangle(SHOOTING_FARMER_WIDTH, SHOOTING_FARMER_HEIGHT, SHOOTING_FARMER_MASS,
+                           SHOOTING_FARMER_COLOR, shooting_farmer_center, (void *)SHOOTING_FARMER_INFO);
+  scene_add_body(state->scene, shooting_farmer);
+  create_collision(state->scene, state->player, shooting_farmer, kills_user_handler,
+                   state, 0, NULL);
+  asset_make_image_with_body(FARMER_PATH, shooting_farmer); //farmer path for now
+}
+
+void shoot_bullet(state_t *state, body_t *shooter) {
+  vector_t center = body_get_centroid(shooter);
+  vector_t player_center = body_get_centroid(state->player);
+  if (fabs(player_center.x - center.x) < SHOOTING_THRESHOLD) {
+    make_bullet(state, center);
+  }
+}
+
 // * EMSCRIPTEN
 state_t *emscripten_init() {
   asset_cache_init();
@@ -188,6 +234,7 @@ state_t *emscripten_init() {
   state->scene = scene_init();
   state->on_platform = false;
   state->prev_key_press = 0;
+  state->total_time = 0;
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
   asset_make_image(BACKGROUND_PATH, window);
@@ -207,7 +254,7 @@ state_t *emscripten_init() {
   vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
   make_spikes(state, spike_center);
 
-  vector_t farmer_center = {.x = CENTER.x - 350, .y = 300};
+  vector_t farmer_center = {.x = CENTER.x - 450, .y = 300};
   make_farmer(state, farmer_center);
 
   sdl_on_key((key_handler_t)on_key);
@@ -216,8 +263,16 @@ state_t *emscripten_init() {
 
 bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
+  state->total_time += dt;
 
   sdl_clear();
+
+  for (size_t i = 0; i < scene_bodies(state->scene); i++) {
+    body_t *body = scene_get_body(state->scene, i);
+    if (strcmp(body_get_info(body), "shooting") == 0) {
+      shoot_bullet(state, body);
+    }
+  }
 
   list_t *body_assets = asset_get_asset_list();
   for (size_t i = 0; i < list_size(body_assets); i++) {
@@ -228,7 +283,6 @@ bool emscripten_main(state_t *state) {
 
   update_player(state);
   scene_tick(state->scene, dt);
-
   return false;
 }
 

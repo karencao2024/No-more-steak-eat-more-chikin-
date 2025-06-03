@@ -58,3 +58,16 @@ body_t *shape_make_triangle(size_t radius, double mass,
   return rect;
 }
 
+body_t *shape_make_bullet(size_t width, size_t length, double mass, color_t color, vector_t center, void *info) {
+  vector_t offsets[] = {{-1, 1}, {1, 1}, {1, -1}, {-1, -1}};
+  list_t *points = list_init(4, free);
+
+  for (size_t i = 0; i < 4; i++) {
+    vector_t *v = malloc(sizeof(vector_t));
+    *v = (vector_t){center.x + offsets[i].x * width / 2,
+                    center.y + offsets[i].y * length / 2};
+    list_add(points, v);
+  }
+  return body_init_with_info(points, mass, color, (void *)info, NULL);
+}
+
