@@ -53,16 +53,15 @@ const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
 
 const char *BACKGROUND_PATH = "assets/background.png";
 const char *COW_PATH = "assets/chick-fil-a-cow.png";
-const char *FARMER_PATH = "assets/farmer.png";
 const char *PLATFORM_PATH = "assets/black.png";
-const char *SPIKES_PATH = "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes
-                                               // source of file
+const char *SPIKES_PATH = "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes source of file
 
 struct state {
   body_t *player;
   scene_t *scene;
   bool on_platform;
   double current_height;
+  arrow_key_t prev_key_press;
 };
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
@@ -71,15 +70,27 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   if (type == KEY_PRESSED && type != KEY_RELEASED) {
     switch (key) {
     case LEFT_ARROW:
+      if (state->prev_key_press != LEFT_ARROW) {
+        asset_remove_body(player);
+        asset_make_image_with_body(COW_FLIPPED_PATH, player);
+        state->prev_key_press = LEFT_ARROW;
+      }
       vel.x = PLAYER_DEFAULT_SPEED * -1;
       break;
     case RIGHT_ARROW:
+      if (state->prev_key_press != RIGHT_ARROW) {
+        asset_remove_body(player);
+        asset_make_image_with_body(COW_PATH, player);
+        state->prev_key_press = RIGHT_ARROW;
+      }
       vel.x = PLAYER_DEFAULT_SPEED;
-
+    
       break;
     case UP_ARROW:
-      body_add_impulse(player, PLAYER_JUMP_IMPULSE);
-      state->on_platform = false;
+      if (state->on_platform) {
+        body_add_impulse(player, PLAYER_JUMP_IMPULSE);
+        state->on_platform = false;
+      }
       break;
     case DOWN_ARROW:
       break;
@@ -117,7 +128,7 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
   }
 }
 
-void reset_user(body_t *body1, body_t *body2) {
+void reset_user(body_t *body1, body_t *body2) { 
   vector_t center = body_get_centroid(body2);
   double reset_x = center.x - RESET_BACK;
   double reset_y = center.y;
@@ -173,6 +184,7 @@ state_t *emscripten_init() {
   state_t *state = malloc(sizeof(state_t));
   state->scene = scene_init();
   state->on_platform = false;
+  state->prev_key_press = 0;
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
   asset_make_image(BACKGROUND_PATH, window);
