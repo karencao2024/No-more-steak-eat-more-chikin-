@@ -55,11 +55,11 @@ const double SHOOTING_FARMER_WIDTH = 50;
 const double SHOOTING_FARMER_HEIGHT = 100;
 
 const char *BULLET_INFO = "bullet";
-const color_t BULLET_COLOR = (color_t){0, 1, 0}; 
+const color_t BULLET_COLOR = (color_t){0, 1, 0};
 const double BULLET_WIDTH = 5;
 const double BULLET_LENGTH = 20;
 const double BULLET_MASS = 10;
-const vector_t BULLET_VEL = {-80, 0};
+const vector_t BULLET_VEL = {80, 0};
 const double SPAWN_TIME = 2;
 const double SHOOTING_THRESHOLD = 100;
 
@@ -188,14 +188,14 @@ void make_spikes(state_t *state, vector_t spikes_center) {
   asset_make_image_with_body(SPIKES_PATH, spikes);
 }
 
-void make_bullet(state_t *state, vector_t bullet_center) {
+body_t *make_bullet(state_t *state, vector_t bullet_center) {
   body_t *bullet =
       shape_make_rectangle(BULLET_WIDTH, BULLET_LENGTH, BULLET_MASS,
                            BULLET_COLOR, bullet_center, (void *)BULLET_INFO);
   body_set_velocity(bullet, BULLET_VEL);
   scene_add_body(state->scene, bullet);
-  create_destructive_collision(state->scene, bullet, state->player);
   asset_make_image_with_body(BULLET_PATH, bullet);
+  return bullet;
 }
 
 void make_farmer(state_t *state, vector_t farmer_center) {
@@ -209,20 +209,23 @@ void make_farmer(state_t *state, vector_t farmer_center) {
 }
 
 void make_shooting_farmer(state_t *state, vector_t shooting_farmer_center) {
-  body_t *shooting_farmer =
-      shape_make_rectangle(SHOOTING_FARMER_WIDTH, SHOOTING_FARMER_HEIGHT, SHOOTING_FARMER_MASS,
-                           SHOOTING_FARMER_COLOR, shooting_farmer_center, (void *)SHOOTING_FARMER_INFO);
+  body_t *shooting_farmer = shape_make_rectangle(
+      SHOOTING_FARMER_WIDTH, SHOOTING_FARMER_HEIGHT, SHOOTING_FARMER_MASS,
+      SHOOTING_FARMER_COLOR, shooting_farmer_center,
+      (void *)SHOOTING_FARMER_INFO);
   scene_add_body(state->scene, shooting_farmer);
-  create_collision(state->scene, state->player, shooting_farmer, kills_user_handler,
-                   state, 0, NULL);
-  asset_make_image_with_body(FARMER_PATH, shooting_farmer); //farmer path for now
+  create_collision(state->scene, state->player, shooting_farmer,
+                   kills_user_handler, state, 0, NULL);
+  asset_make_image_with_body(FARMER_PATH,
+                             shooting_farmer); // farmer path for now
 }
 
 void shoot_bullet(state_t *state, body_t *shooter) {
   vector_t center = body_get_centroid(shooter);
   vector_t player_center = body_get_centroid(state->player);
   if (fabs(player_center.x - center.x) < SHOOTING_THRESHOLD) {
-    make_bullet(state, center);
+    body_t *bullet = make_bullet(state, center);
+    create_destructive_collision(state->scene, bullet, state->player);
   }
 }
 
@@ -254,8 +257,8 @@ state_t *emscripten_init() {
   vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
   make_spikes(state, spike_center);
 
-  vector_t farmer_center = {.x = CENTER.x - 450, .y = 300};
-  make_farmer(state, farmer_center);
+  vector_t shooting_farmer_center = {.x = CENTER.x - 450, .y = 300};
+  make_shooting_farmer(state, shooting_farmer_center);
 
   sdl_on_key((key_handler_t)on_key);
   return state;
