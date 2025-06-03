@@ -42,11 +42,18 @@ const double SPIKES_MASS = 10;
 const double SPIKES_WIDTH = 100;
 const double SPIKES_HEIGHT = 50;
 
+const char *FARMER_INFO = "farmer";
+const color_t FARMER_COLOR = (color_t){1, 0, 0}; // red
+const double FARMER_MASS = 10;
+const double FARMER_WIDTH = 50;
+const double FARMER_HEIGHT = 100;
+
 const double RESET_BACK = 200;
 const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
 
 const char *BACKGROUND_PATH = "assets/background.png";
 const char *COW_PATH = "assets/chick-fil-a-cow.png";
+const char *FARMER_PATH = "assets/farmer.png";
 const char *PLATFORM_PATH = "assets/black.png";
 const char *SPIKES_PATH = "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes source of file
 
@@ -122,6 +129,9 @@ void reset_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
   reset_user(body1, body2);
 }
 
+void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux, double force_const) {
+  asset_remove_body(body1);
+}
 
 // * OBSTACLES 
 void make_platform(state_t *state, vector_t platform_center) {
@@ -142,6 +152,13 @@ void make_spikes(state_t *state, vector_t spikes_center) {
   create_collision(state->scene, state->player, spikes,
                    reset_user_handler, state, 0, NULL);
   asset_make_image_with_body(SPIKES_PATH, spikes); 
+}
+
+void make_farmer(state_t *state, vector_t farmer_center) {
+  body_t *farmer = shape_make_rectangle(FARMER_WIDTH, FARMER_HEIGHT, FARMER_MASS, FARMER_COLOR, farmer_center, (void *)FARMER_INFO);
+  scene_add_body(state->scene, farmer);
+  create_collision(state->scene, state->player, farmer, kills_user_handler, state, 0, NULL);
+  asset_make_image_with_body(FARMER_PATH, farmer);
 }
 
 // * EMSCRIPTEN
@@ -169,6 +186,9 @@ state_t *emscripten_init() {
   // test spikes
   vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
   make_spikes(state, spike_center);
+
+  vector_t farmer_center = {.x = CENTER.x - 350, .y = 300};
+  make_farmer(state, farmer_center);
 
   sdl_on_key((key_handler_t)on_key);
   return state;
