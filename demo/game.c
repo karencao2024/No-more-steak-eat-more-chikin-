@@ -55,7 +55,8 @@ const char *BACKGROUND_PATH = "assets/background.png";
 const char *COW_PATH = "assets/chick-fil-a-cow.png";
 const char *FARMER_PATH = "assets/farmer.png";
 const char *PLATFORM_PATH = "assets/black.png";
-const char *SPIKES_PATH = "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes source of file
+const char *SPIKES_PATH = "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes
+                                               // source of file
 
 struct state {
   body_t *player;
@@ -74,7 +75,7 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
       break;
     case RIGHT_ARROW:
       vel.x = PLAYER_DEFAULT_SPEED;
-    
+
       break;
     case UP_ARROW:
       body_add_impulse(player, PLAYER_JUMP_IMPULSE);
@@ -104,10 +105,10 @@ void update_player(state_t *state) {
 // body1 is the player
 void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
                                 void *aux, double force_const) {
-  if (axis.x == 0 && axis.y == 1) {                              
+  if (axis.x == 0 && axis.y == 1) {
     body_set_velocity(body1, VEC_ZERO);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
-                            .y = body_get_centroid(body2).y +
+                             .y = body_get_centroid(body2).y +
                                   PLATFORM_HEIGHT / 2 + COW_HEIGHT / 2};
     body_set_centroid(body1, new_centroid);
     state_t *state = (state_t *)aux;
@@ -116,12 +117,12 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
   }
 }
 
-void reset_user(body_t *body1, body_t *body2) { 
+void reset_user(body_t *body1, body_t *body2) {
   vector_t center = body_get_centroid(body2);
   double reset_x = center.x - RESET_BACK;
   double reset_y = center.y;
   vector_t reset_pos = {.x = reset_x, .y = reset_y};
-  body_set_centroid(body1, reset_pos); 
+  body_set_centroid(body1, reset_pos);
 }
 
 void reset_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
@@ -129,11 +130,12 @@ void reset_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
   reset_user(body1, body2);
 }
 
-void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux, double force_const) {
+void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
+                        double force_const) {
   asset_remove_body(body1);
 }
 
-// * OBSTACLES 
+// * OBSTACLES
 void make_platform(state_t *state, vector_t platform_center) {
   body_t *platform = shape_make_rectangle(MAX.x, PLATFORM_HEIGHT, PLATFORM_MASS,
                                           PLATFORM_COLOR, platform_center,
@@ -145,19 +147,22 @@ void make_platform(state_t *state, vector_t platform_center) {
 }
 
 void make_spikes(state_t *state, vector_t spikes_center) {
-  body_t *spikes = shape_make_rectangle(SPIKES_WIDTH, SPIKES_HEIGHT, SPIKES_MASS,
-                                          SPIKES_COLOR, spikes_center,
-                                          (void *)SPIKES_INFO);
+  body_t *spikes =
+      shape_make_rectangle(SPIKES_WIDTH, SPIKES_HEIGHT, SPIKES_MASS,
+                           SPIKES_COLOR, spikes_center, (void *)SPIKES_INFO);
   scene_add_body(state->scene, spikes);
-  create_collision(state->scene, state->player, spikes,
-                   reset_user_handler, state, 0, NULL);
-  asset_make_image_with_body(SPIKES_PATH, spikes); 
+  create_collision(state->scene, state->player, spikes, reset_user_handler,
+                   state, 0, NULL);
+  asset_make_image_with_body(SPIKES_PATH, spikes);
 }
 
 void make_farmer(state_t *state, vector_t farmer_center) {
-  body_t *farmer = shape_make_rectangle(FARMER_WIDTH, FARMER_HEIGHT, FARMER_MASS, FARMER_COLOR, farmer_center, (void *)FARMER_INFO);
+  body_t *farmer =
+      shape_make_rectangle(FARMER_WIDTH, FARMER_HEIGHT, FARMER_MASS,
+                           FARMER_COLOR, farmer_center, (void *)FARMER_INFO);
   scene_add_body(state->scene, farmer);
-  create_collision(state->scene, state->player, farmer, kills_user_handler, state, 0, NULL);
+  create_collision(state->scene, state->player, farmer, kills_user_handler,
+                   state, 0, NULL);
   asset_make_image_with_body(FARMER_PATH, farmer);
 }
 
