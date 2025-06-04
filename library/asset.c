@@ -128,9 +128,9 @@ void asset_render(asset_t *asset) {
                        .g = text_asset->color.green * 255,
                        .b = text_asset->color.blue * 255,
                        .a = 255};
-    SDL_Surface *surface =
-        TTF_RenderText_Solid(text_asset->font, text_asset->text, color);
-    sdl_render_image(sdl_get_surface_texture(surface), &(asset->bounding_box));
+    sdl_render_text(text_asset->font, text_asset->text, color,
+                    &(text_asset->base.bounding_box));
+
     break;
   }
   }

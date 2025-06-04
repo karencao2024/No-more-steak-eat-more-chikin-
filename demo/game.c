@@ -67,11 +67,16 @@ const double SHOOTING_THRESHOLD = 100;
 const double RESET_BACK = 200;
 const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
 
+const color_t FONT_COLOR = (color_t) {1, 0, 0};
+
+const size_t NUM_PLATFORMS = 1;
+
 const char *BACKGROUND_PATH = "assets/white.png";
 const char *COW_RIGHT = "assets/cow_right.png";
 const char *FARMER_PATH = "assets/farmer.png";
 const char *COW_LEFT = "assets/cow_left.png";
 const char *BULLET_PATH = "assets/bullet.png";
+const char *FONT_PATH = "assets/font.ttf";
 const char *PLATFORM_TILE_PATH = "assets/ground_tile.png";
 const char *SPIKES_PATH =
     "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes
@@ -86,6 +91,18 @@ struct state {
   double time_since_init;
   bool up_pressed;
 };
+
+typedef struct platform {
+  size_t num_tiles;
+  vector_t *locations;
+} platform_t;
+
+platform_t PLATFORMS[] = {
+  {.num_tiles = 3,
+    .locations = (vector_t[]) {(vector_t) {200, 100}, (vector_t) {200, 150}, (vector_t) {200, 200}}
+  }
+};
+
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   body_t *player = state->player;
@@ -239,6 +256,23 @@ void shoot_bullet(state_t *state, body_t *shooter) {
   }
 }
 
+void display_clock(state_t *state) {
+  char *clock = malloc(sizeof(char) * 32);
+  sprintf(clock, "Time Elapsed: %d", (int) (state->time_since_init));
+  SDL_Rect *bounding_box = sdl_get_rect(MIN.x, MAX.y, 300, 100);
+  asset_make_text(FONT_PATH, *bounding_box, clock, FONT_COLOR);
+  free(clock);
+}
+
+void generate_platforms(state_t *state) {
+  for (size_t i = 0; i < NUM_PLATFORMS; i++) {
+    platform_t platform = PLATFORMS[i];
+    for (size_t j = 0; j < platform.num_tiles; j++) {
+      make_platform_tile(state, platform.locations[j]);
+    }
+  }
+}
+
 // * EMSCRIPTEN
 state_t *emscripten_init() {
   asset_cache_init();
@@ -285,6 +319,10 @@ bool emscripten_main(state_t *state) {
 
   sdl_clear();
 
+  display_clock(state);
+  generate_platforms(state);
+
+  // farmer shoots bullets
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
     if (strcmp(body_get_info(body), "shooting") == 0) {

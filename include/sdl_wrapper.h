@@ -153,4 +153,6 @@ void sdl_on_key(key_handler_t handler);
  */
 double time_since_last_tick(void);
 
+void sdl_render_text(TTF_Font *font, const char *text, SDL_Color color,
+                     SDL_Rect *rect);
 #endif // #ifndef __SDL_WRAPPER_H__

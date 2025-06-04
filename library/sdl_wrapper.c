@@ -289,3 +289,10 @@ double time_since_last_tick(void) {
   last_clock = now;
   return difference;
 }
+
+void sdl_render_text(TTF_Font *font, const char *text, SDL_Color color,
+                     SDL_Rect *rect) {
+  SDL_Surface *surfaceMessage = TTF_RenderText_Solid(font, text, color);
+  SDL_Texture *Message = SDL_CreateTextureFromSurface(renderer, surfaceMessage);
+  SDL_RenderCopy(renderer, Message, NULL, rect);
+}
