@@ -36,7 +36,6 @@ const color_t PLATFORM_COLOR = (color_t){1, 0, 0}; // red
 const double PLATFORM_MASS = 100000;
 const double PLATFORM_TILE_DIM = 50;
 
-
 const char *SPIKES_INFO = "spikes";
 const color_t SPIKES_COLOR = (color_t){1, 0, 0}; // red
 const double SPIKES_MASS = 10;
@@ -67,9 +66,9 @@ const double SHOOTING_THRESHOLD = 100;
 const double RESET_BACK = 200;
 const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
 
-const color_t FONT_COLOR = (color_t) {1, 0, 0};
+const color_t FONT_COLOR = (color_t){1, 0, 0};
 
-const size_t NUM_PLATFORMS = 1;
+const size_t NUM_PLATFORMS = 4;
 
 const char *BACKGROUND_PATH = "assets/white.png";
 const char *COW_RIGHT = "assets/cow_right.png";
@@ -77,7 +76,8 @@ const char *FARMER_PATH = "assets/farmer.png";
 const char *COW_LEFT = "assets/cow_left.png";
 const char *BULLET_PATH = "assets/bullet.png";
 const char *FONT_PATH = "assets/font.ttf";
-const char *PLATFORM_TILE_PATH = "assets/ground_tile.png";
+const char *PLATFORM_TILE_PATH = "assets/medium_platform_sprite.png";
+const char *PLATFORM_TILE_TOP = "assets/platform_sprite.png";
 const char *SPIKES_PATH =
     "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes
                          // source of file
@@ -95,14 +95,35 @@ struct state {
 typedef struct platform {
   size_t num_tiles;
   vector_t *locations;
+  size_t num_tops;
+  vector_t *tops;
 } platform_t;
 
 platform_t PLATFORMS[] = {
-  {.num_tiles = 3,
-    .locations = (vector_t[]) {(vector_t) {200, 100}, (vector_t) {200, 150}, (vector_t) {200, 200}}
-  }
-};
-
+    {.num_tiles = 3,
+     .locations = (vector_t[]){(vector_t){200, 100}, (vector_t){200, 150},
+                              (vector_t){150, 100}},
+     .num_tops = 3,
+     .tops = (vector_t[]){(vector_t){100,100}, (vector_t){200,200}, (vector_t){150,150}}
+    },
+    {.num_tiles = 0,
+      .locations = NULL,
+      .num_tops = 3,
+      .tops = (vector_t[]){(vector_t){300, 150}, (vector_t){350, 150}, (vector_t){400,150}}
+    },
+    {
+      .num_tiles = 3,
+      .locations = (vector_t[]){(vector_t){600, 100}, (vector_t){600, 150},
+                              (vector_t){500, 100}},
+      .num_tops = 3,
+      .tops = (vector_t[]){(vector_t){600,200}, (vector_t){500, 150}, (vector_t){650, 100}}
+    },
+    {.num_tiles = 0,
+      .locations = NULL,
+      .num_tops = 3,
+      .tops = (vector_t[]){(vector_t){750, 100}, (vector_t){800, 100}, (vector_t){850,100}}
+    }
+  };
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   body_t *player = state->player;
@@ -131,14 +152,14 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
         body_add_impulse(player, PLAYER_JUMP_IMPULSE);
         state->on_platform = false;
         state->up_pressed = true;
-        
       }
       break;
     case DOWN_ARROW:
       break;
     }
   } else {
-    if (state->prev_key_press == RIGHT_ARROW || state->prev_key_press == LEFT_ARROW) {
+    if (state->prev_key_press == RIGHT_ARROW ||
+        state->prev_key_press == LEFT_ARROW) {
       vel.x = 0;
     }
     if (state->up_pressed) {
@@ -171,8 +192,8 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
     state_t *state = (state_t *)aux;
     state->on_platform = true;
     state->current_height = new_centroid.y;
-  } 
-  // !! need to implement collision on all other angles 
+  }
+  // !! need to implement collision on all other angles
 }
 
 void reset_user(body_t *body1, body_t *body2) {
@@ -195,14 +216,16 @@ void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
 
 // * OBSTACLES
 
-
-void make_platform_tile(state_t *state, vector_t upper_left) {
-  vector_t center = {.x = upper_left.x + PLATFORM_TILE_DIM / 2, .y = upper_left.y + PLATFORM_TILE_DIM / 2};
-  body_t *platform = shape_make_rectangle(PLATFORM_TILE_DIM, PLATFORM_TILE_DIM, PLATFORM_MASS, PLATFORM_COLOR, center, (void*)PLATFORM_INFO);
+void make_platform_tile(state_t *state, vector_t upper_left, char *file_path) {
+  vector_t center = {.x = upper_left.x + PLATFORM_TILE_DIM / 2,
+                     .y = upper_left.y + PLATFORM_TILE_DIM / 2};
+  body_t *platform =
+      shape_make_rectangle(PLATFORM_TILE_DIM, PLATFORM_TILE_DIM, PLATFORM_MASS,
+                           PLATFORM_COLOR, center, (void *)PLATFORM_INFO);
   scene_add_body(state->scene, platform);
   create_collision(state->scene, state->player, platform,
                    platform_collision_handler, state, 0, NULL);
-  asset_make_image_with_body(PLATFORM_TILE_PATH, platform); 
+  asset_make_image_with_body(file_path, platform);
 }
 
 void make_spikes(state_t *state, vector_t spikes_center) {
@@ -258,7 +281,7 @@ void shoot_bullet(state_t *state, body_t *shooter) {
 
 void display_clock(state_t *state) {
   char *clock = malloc(sizeof(char) * 32);
-  sprintf(clock, "Time Elapsed: %d", (int) (state->time_since_init));
+  sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
   SDL_Rect *bounding_box = sdl_get_rect(MIN.x, MAX.y, 300, 100);
   asset_make_text(FONT_PATH, *bounding_box, clock, FONT_COLOR);
   free(clock);
@@ -268,7 +291,10 @@ void generate_platforms(state_t *state) {
   for (size_t i = 0; i < NUM_PLATFORMS; i++) {
     platform_t platform = PLATFORMS[i];
     for (size_t j = 0; j < platform.num_tiles; j++) {
-      make_platform_tile(state, platform.locations[j]);
+      make_platform_tile(state, platform.locations[j], PLATFORM_TILE_PATH);
+    }
+    for (size_t j = 0; j < platform.num_tops; j++) {
+      make_platform_tile(state, platform.tops[j], PLATFORM_TILE_TOP);
     }
   }
 }
@@ -297,11 +323,11 @@ state_t *emscripten_init() {
   // make ground
   for (size_t i = 0; i < MAX.x / PLATFORM_TILE_DIM; i++) {
     vector_t upper_left = {.x = i * PLATFORM_TILE_DIM, .y = PLATFORM_TILE_DIM};
-    make_platform_tile(state, upper_left);
+    make_platform_tile(state, upper_left, PLATFORM_TILE_PATH);
   }
 
-  vector_t random = {.x = CENTER.x, .y = CENTER.y - 100};
-  make_platform_tile(state, random);
+  //vector_t random = {.x = CENTER.x, .y = CENTER.y - 100};
+  //make_platform_tile(state, random);
   // test spikes
   // vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
   // make_spikes(state, spike_center);
@@ -337,18 +363,19 @@ bool emscripten_main(state_t *state) {
 
   sdl_show();
 
-  // check whether if fell off -- might need to put into collision file 
+  // check whether if fell off -- might need to put into collision file
   if (state->on_platform) {
     bool collision_exists = false;
     for (size_t i = 1; i < scene_bodies(state->scene); i++) {
       body_t *body = scene_get_body(state->scene, i);
-      if (strcmp((char*)body_get_info(body), PLATFORM_INFO) == 0) {
+      if (strcmp((char *)body_get_info(body), PLATFORM_INFO) == 0) {
         collision_info_t collision = find_collision(state->player, body);
-        if (collision.collided == true && collision.axis.y == 1 && collision.axis.x == 0) {
-          collision_exists = true; 
+        if (collision.collided == true && collision.axis.y == 1 &&
+            collision.axis.x == 0) {
+          collision_exists = true;
         }
       }
-    }  
+    }
     state->on_platform = collision_exists;
   }
 
