@@ -17,15 +17,15 @@ const vector_t MAX = {1000, 500};
 const vector_t CENTER = {500, 250};
 
 const double GRAVITATIONAL_ACCEL =
-    9.8 * 20; // multiply by 20 to account for pixel size
+    9.8 * 100; // multiply by 20 to account for pixel size
 
 const char *PLAYER_INFO = "player";
 const double PLAYER_DEFAULT_SPEED = 150;
 const vector_t PLAYER_JUMP_IMPULSE = {.x = 0, .y = 10000};
 
 const color_t COW_COLOR = (color_t){1, 1, 1}; // white
-const double COW_WIDTH = 671 / 3;
-const double COW_HEIGHT = 424 / 3;
+const double COW_WIDTH = 71;
+const double COW_HEIGHT = 43;
 const double COW_MASS = 50;
 
 const color_t GROUND_COLOR = (color_t){0, 0, 0}; // black
@@ -34,7 +34,8 @@ const double GROUND_MASS = 100000;
 const char *PLATFORM_INFO = "platform";
 const color_t PLATFORM_COLOR = (color_t){1, 0, 0}; // red
 const double PLATFORM_MASS = 100000;
-const double PLATFORM_HEIGHT = 50;
+const double PLATFORM_TILE_DIM = 50;
+
 
 const char *SPIKES_INFO = "spikes";
 const color_t SPIKES_COLOR = (color_t){1, 0, 0}; // red
@@ -66,12 +67,12 @@ const double SHOOTING_THRESHOLD = 100;
 const double RESET_BACK = 200;
 const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
 
-const char *BACKGROUND_PATH = "assets/background.png";
-const char *COW_PATH = "assets/chick-fil-a-cow.png";
+const char *BACKGROUND_PATH = "assets/white.png";
+const char *COW_RIGHT = "assets/cow_right.png";
 const char *FARMER_PATH = "assets/farmer.png";
-const char *COW_FLIPPED_PATH = "assets/cow_flipped.png";
+const char *COW_LEFT = "assets/cow_left.png";
 const char *BULLET_PATH = "assets/bullet.png";
-const char *PLATFORM_PATH = "assets/black.png";
+const char *PLATFORM_TILE_PATH = "assets/ground_tile.png";
 const char *SPIKES_PATH =
     "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes
                          // source of file
@@ -82,7 +83,8 @@ struct state {
   bool on_platform;
   double current_height;
   arrow_key_t prev_key_press;
-  double total_time;
+  double time_since_init;
+  bool up_pressed;
 };
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
@@ -93,7 +95,7 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
     case LEFT_ARROW:
       if (state->prev_key_press != LEFT_ARROW) {
         asset_remove_body(player);
-        asset_make_image_with_body(COW_FLIPPED_PATH, player);
+        asset_make_image_with_body(COW_LEFT, player);
         state->prev_key_press = LEFT_ARROW;
       }
       vel.x = PLAYER_DEFAULT_SPEED * -1;
@@ -101,29 +103,35 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
     case RIGHT_ARROW:
       if (state->prev_key_press != RIGHT_ARROW) {
         asset_remove_body(player);
-        asset_make_image_with_body(COW_PATH, player);
+        asset_make_image_with_body(COW_RIGHT, player);
         state->prev_key_press = RIGHT_ARROW;
       }
       vel.x = PLAYER_DEFAULT_SPEED;
 
       break;
     case UP_ARROW:
-      if (state->on_platform) {
+      if (!state->up_pressed && state->on_platform) {
         body_add_impulse(player, PLAYER_JUMP_IMPULSE);
         state->on_platform = false;
+        state->up_pressed = true;
+        
       }
       break;
     case DOWN_ARROW:
       break;
     }
   } else {
-    vel.x = 0;
-    vel.y = 0;
+    if (state->prev_key_press == RIGHT_ARROW || state->prev_key_press == LEFT_ARROW) {
+      vel.x = 0;
+    }
+    if (state->up_pressed) {
+      state->up_pressed = false;
+    }
   }
   body_set_velocity(player, vel);
 }
 
-void update_player(state_t *state) {
+void apply_gravity(state_t *state) {
   if (!state->on_platform) {
     vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
     body_add_force(state->player, gravity);
@@ -141,12 +149,13 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
     body_set_velocity(body1, VEC_ZERO);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
                              .y = body_get_centroid(body2).y +
-                                  PLATFORM_HEIGHT / 2 + COW_HEIGHT / 2};
+                                  PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
     body_set_centroid(body1, new_centroid);
     state_t *state = (state_t *)aux;
     state->on_platform = true;
     state->current_height = new_centroid.y;
-  }
+  } 
+  // !! need to implement collision on all other angles 
 }
 
 void reset_user(body_t *body1, body_t *body2) {
@@ -168,14 +177,15 @@ void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
 }
 
 // * OBSTACLES
-void make_platform(state_t *state, vector_t platform_center) {
-  body_t *platform = shape_make_rectangle(MAX.x, PLATFORM_HEIGHT, PLATFORM_MASS,
-                                          PLATFORM_COLOR, platform_center,
-                                          (void *)PLATFORM_INFO);
+
+
+void make_platform_tile(state_t *state, vector_t upper_left) {
+  vector_t center = {.x = upper_left.x + PLATFORM_TILE_DIM / 2, .y = upper_left.y + PLATFORM_TILE_DIM / 2};
+  body_t *platform = shape_make_rectangle(PLATFORM_TILE_DIM, PLATFORM_TILE_DIM, PLATFORM_MASS, PLATFORM_COLOR, center, (void*)PLATFORM_INFO);
   scene_add_body(state->scene, platform);
   create_collision(state->scene, state->player, platform,
                    platform_collision_handler, state, 0, NULL);
-  asset_make_image_with_body(PLATFORM_PATH, platform); // abstract out file
+  asset_make_image_with_body(PLATFORM_TILE_PATH, platform); 
 }
 
 void make_spikes(state_t *state, vector_t spikes_center) {
@@ -237,7 +247,8 @@ state_t *emscripten_init() {
   state->scene = scene_init();
   state->on_platform = false;
   state->prev_key_press = 0;
-  state->total_time = 0;
+  state->time_since_init = 0;
+  state->up_pressed = false;
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
   asset_make_image(BACKGROUND_PATH, window);
@@ -247,18 +258,22 @@ state_t *emscripten_init() {
       (void *)PLAYER_INFO); // hitbox of cow is rectangle
   state->player = cow;
   scene_add_body(state->scene, cow);
-  asset_make_image_with_body(COW_PATH, cow);
+  asset_make_image_with_body(COW_RIGHT, cow);
 
-  // test platform
-  vector_t platform_center = {.x = CENTER.x, .y = 250};
-  make_platform(state, platform_center);
+  // make ground
+  for (size_t i = 0; i < MAX.x / PLATFORM_TILE_DIM; i++) {
+    vector_t upper_left = {.x = i * PLATFORM_TILE_DIM, .y = PLATFORM_TILE_DIM};
+    make_platform_tile(state, upper_left);
+  }
 
+  vector_t random = {.x = CENTER.x, .y = CENTER.y - 100};
+  make_platform_tile(state, random);
   // test spikes
-  vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
-  make_spikes(state, spike_center);
+  // vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
+  // make_spikes(state, spike_center);
 
-  vector_t shooting_farmer_center = {.x = CENTER.x - 450, .y = 300};
-  make_shooting_farmer(state, shooting_farmer_center);
+  // vector_t shooting_farmer_center = {.x = CENTER.x - 450, .y = 300};
+  // make_shooting_farmer(state, shooting_farmer_center);
 
   sdl_on_key((key_handler_t)on_key);
   return state;
@@ -266,7 +281,7 @@ state_t *emscripten_init() {
 
 bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
-  state->total_time += dt;
+  state->time_since_init += dt;
 
   sdl_clear();
 
@@ -284,7 +299,22 @@ bool emscripten_main(state_t *state) {
 
   sdl_show();
 
-  update_player(state);
+  // check whether if fell off -- might need to put into collision file 
+  if (state->on_platform) {
+    bool collision_exists = false;
+    for (size_t i = 1; i < scene_bodies(state->scene); i++) {
+      body_t *body = scene_get_body(state->scene, i);
+      if (strcmp((char*)body_get_info(body), PLATFORM_INFO) == 0) {
+        collision_info_t collision = find_collision(state->player, body);
+        if (collision.collided == true && collision.axis.y == 1 && collision.axis.x == 0) {
+          collision_exists = true; 
+        }
+      }
+    }  
+    state->on_platform = collision_exists;
+  }
+
+  apply_gravity(state);
   scene_tick(state->scene, dt);
   return false;
 }
