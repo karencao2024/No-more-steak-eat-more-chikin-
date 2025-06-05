@@ -100,4 +100,6 @@ vector_t vec_rotate(vector_t v, double angle);
  */
 double vec_get_length(vector_t v);
 
+
+
 #endif // #ifndef __VECTOR_H__

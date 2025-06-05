@@ -73,14 +73,15 @@ const color_t FONT_COLOR = (color_t){1, 0, 0};
 
 const size_t NUM_PLATFORMS = 4;
 
-const char *BACKGROUND_PATH = "assets/white.png";
-const char *COW_RIGHT = "assets/cow_right.png";
+const char *BACKGROUND_PATH = "assets/background_game.png";
+const char *COW_RIGHT = "assets/cow_sprite.png";
 const char *FARMER_PATH = "assets/farmer.png";
-const char *COW_LEFT = "assets/cow_left.png";
-const char *BULLET_PATH = "assets/bullet.png";
+const char *COW_LEFT = "assets/cow_sprite_flipped.png";
+const char *BULLET_PATH = "assets/bullet_sprite.png";
 const char *FONT_PATH = "assets/font.ttf";
 const char *PLATFORM_TILE_PATH = "assets/medium_platform_sprite.png";
-const char *PLATFORM_TOP_PATH = "assets/platform_sprite.png";
+const char *PLATFORM_TOP_PATH = "assets/platform_grass_sprite.png";
+const char *COW_DUCK = "assets/cow_bent_sprite.png";
 const char *SPIKES_PATH =
     "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes
                          // source of file
@@ -93,6 +94,13 @@ struct state {
   arrow_key_t prev_key_press;
   double time_since_init;
   bool up_pressed;
+  bool ducking;
+  bool is_dashing;
+  int jump_count;
+  int dash_points;
+  double dash_timer;
+  double immobile_timer;
+  bool is_ducking;
 };
 
 typedef struct platform {
@@ -124,45 +132,82 @@ platform_t PLATFORMS[] = {
      .top_heights = (double[]){100, 100, 100}
     }
   };
+vector_t vec_unit(vector_t v) {
+    double mag = sqrt(v.x * v.x + v.y * v.y);
+    if (mag == 0) {
+        return (vector_t){0, 0}; 
+    }
+    return (vector_t){v.x / mag, v.y / mag};
+}
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   body_t *player = state->player;
   vector_t vel = body_get_velocity(player);
+  if (state->immobile_timer > 0){
+    return;
+  }
   if (type == KEY_PRESSED && type != KEY_RELEASED) {
     switch (key) {
-    case LEFT_ARROW:
-      if (state->prev_key_press != LEFT_ARROW) {
-        asset_remove_body(player);
-        asset_make_image_with_body(COW_LEFT, player);
-        state->prev_key_press = LEFT_ARROW;
-      }
-      vel.x = PLAYER_DEFAULT_SPEED * -1;
-      break;
-    case RIGHT_ARROW:
-      if (state->prev_key_press != RIGHT_ARROW) {
-        asset_remove_body(player);
-        asset_make_image_with_body(COW_RIGHT, player);
-        state->prev_key_press = RIGHT_ARROW;
-      }
-      vel.x = PLAYER_DEFAULT_SPEED;
-
-      break;
-    case UP_ARROW:
-      if (!state->up_pressed && state->on_platform) {
-        body_add_impulse(player, PLAYER_JUMP_IMPULSE);
-        state->on_platform = false;
-        state->up_pressed = true;
-      }
-      break;
-    case DOWN_ARROW:
-      break;
+      case LEFT_ARROW:
+        if (state->prev_key_press != LEFT_ARROW) {
+          asset_remove_body(player);
+          asset_make_image_with_body(COW_LEFT, player);
+          state->prev_key_press = LEFT_ARROW;
+        }
+        vel.x = PLAYER_DEFAULT_SPEED * -1;
+        break;
+      case RIGHT_ARROW:
+        if (state->prev_key_press != RIGHT_ARROW) {
+          asset_remove_body(player);
+          asset_make_image_with_body(COW_RIGHT, player);
+          state->prev_key_press = RIGHT_ARROW;
+        }
+        vel.x = PLAYER_DEFAULT_SPEED;
+        break;
+      case UP_ARROW:
+        if (state->jump_count < 2 && type == KEY_PRESSED) {
+          vector_t vel = body_get_velocity(state->player);
+          vel.y = 0;
+          body_set_velocity(state->player, vel);
+          body_add_impulse(state->player, PLAYER_JUMP_IMPULSE);
+          state->jump_count++;
+          state->on_platform = false;
+          state->up_pressed = true;
+        }
+        break;
+      case DOWN_ARROW:
+        if (!state->is_ducking){
+          asset_remove_body(player);
+          asset_make_image_with_body(COW_DUCK, player);
+          state->is_ducking = true;
+        }
+        break;
+      case 'd':
+        if(state->dash_points > 0 && !state->is_dashing){
+          vector_t direction = vec_unit(body_get_velocity(player));
+          vector_t dash_velocity = vec_multiply(2.0, direction);
+          body_set_velocity(player, dash_velocity);
+          state->is_dashing = true;
+          state->dash_timer = 1.0;
+          state->dash_points--;
+        }
+        break;
     }
-  } else {
-    if (state->prev_key_press == RIGHT_ARROW ||
-        state->prev_key_press == LEFT_ARROW) {
+  } else if(type == KEY_RELEASED){
+    if (state->prev_key_press == RIGHT_ARROW || state->prev_key_press == LEFT_ARROW) {
       vel.x = 0;
     }
-    if (state->up_pressed) {
+    if (key == DOWN_ARROW && state->is_ducking){
+      asset_remove_body(player);
+      if (state->prev_key_press == LEFT_ARROW){
+        asset_make_image_with_body(COW_LEFT, player);
+      }
+      else{
+        asset_make_image_with_body(COW_RIGHT, player);
+      }
+      state->is_ducking = false;
+    }
+    if (state->up_pressed){
       state->up_pressed = false;
     }
   }
@@ -171,29 +216,48 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
 
 void apply_gravity(state_t *state) {
   if (!state->on_platform) {
-    vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
-    body_add_force(state->player, gravity);
-  } else {
-    vector_t new_center = {.x = body_get_centroid(state->player).x,
-                           .y = state->current_height};
-    body_set_centroid(state->player, new_center);
-  }
+    // vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
+    // body_add_force(state->player, gravity);
+    vector_t vel = body_get_velocity(state->player);
+    if(vel.y < 0 || !state->up_pressed){
+      vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
+      body_add_force(state->player, gravity);
+    }
+  } 
+  // else {
+  //   vector_t new_center = {.x = body_get_centroid(state->player).x,
+  //                          .y = state->current_height};
+  //   body_set_centroid(state->player, new_center);
+  // }
 }
 
 // body1 is the player
 void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
                                 void *aux, double force_const) {
-  if (axis.x == 0 && axis.y == 1) {
-    body_set_velocity(body1, VEC_ZERO);
-    vector_t new_centroid = {.x = body_get_centroid(body1).x,
-                             .y = body_get_centroid(body2).y +
-                                  PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
+  // if (axis.x == 0 && axis.y == 1) {
+  //   body_set_velocity(body1, VEC_ZERO);
+  //   vector_t new_centroid = {.x = body_get_centroid(body1).x,
+  //                            .y = body_get_centroid(body2).y +
+  //                                 PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
+  //   body_set_centroid(body1, new_centroid);
+  //   state_t *state = (state_t *)aux;
+  //   state->on_platform = true;
+  //   state->current_height = new_centroid.y;
+  // }
+  // !! need to implement collision on all other angles
+
+  //improved collision detection
+  state_t *state = (state_t *)aux;
+  if (axis.y > 0){
+    vector_t vel = body_get_velocity(body1);
+    vel.y = 0;
+    body_set_velocity(body1, vel);
+    vector_t new_centroid = {.x = body_get_centroid(body1).x, .y = body_get_centroid(body2).y + PLATFORM_TILE_DIM/2 + COW_HEIGHT/2};
     body_set_centroid(body1, new_centroid);
-    state_t *state = (state_t *)aux;
     state->on_platform = true;
     state->current_height = new_centroid.y;
+    state->jump_count = 0;
   }
-  // !! need to implement collision on all other angles
 }
 
 void reset_user(body_t *body1, body_t *body2) {
@@ -363,17 +427,48 @@ bool emscripten_main(state_t *state) {
   state->time_since_init += dt;
 
   sdl_clear();
-
   display_clock(state);
-  
 
-  // farmer shoots bullets
+  state->on_platform = false;
+
+  // Detect platform collision 
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
-    if (strcmp(body_get_info(body), "shooting") == 0) {
-      shoot_bullet(state, body);
+    char *info = (char *)body_get_info(body);
+    
+    if (strcmp(info, PLATFORM_TILE_INFO) == 0 || 
+        strcmp(info, PLATFORM_TOP_INFO) == 0) {
+      collision_info_t collision = find_collision(state->player, body);
+      
+      if (collision.collided && collision.axis.y > 0) {
+        state->on_platform = true;
+        state->jump_count = 0; 
+        vector_t pos = body_get_centroid(state->player);
+        pos.y = body_get_centroid(body).y + PLATFORM_TILE_DIM/2 + COW_HEIGHT/2;
+        body_set_centroid(state->player, pos);
+        
+        // Stop vertical movement
+        vector_t vel = body_get_velocity(state->player);
+        vel.y = 0;
+        body_set_velocity(state->player, vel);
+      }
     }
   }
+
+  // Apply gravity if not on platform
+  if (!state->on_platform) {
+    apply_gravity(state);
+  }
+
+  // Shoot bullets if cow is near shooter enemies
+  for (size_t i = 0; i < scene_bodies(state->scene); i++) {
+    body_t *enemy = scene_get_body(state->scene, i);
+    if (strcmp(body_get_info(enemy), "shooting") == 0) {
+      shoot_bullet(state, enemy);
+    }
+  }
+
+  scene_tick(state->scene, dt);
 
   list_t *body_assets = asset_get_asset_list();
   for (size_t i = 0; i < list_size(body_assets); i++) {
@@ -381,27 +476,9 @@ bool emscripten_main(state_t *state) {
   }
 
   sdl_show();
-
-  // check whether if fell off -- might need to put into collision file
-  if (state->on_platform) {
-    bool collision_exists = false;
-    for (size_t i = 1; i < scene_bodies(state->scene); i++) {
-      body_t *body = scene_get_body(state->scene, i);
-      if (strcmp((char *)body_get_info(body), PLATFORM_TILE_INFO) == 0) {
-        collision_info_t collision = find_collision(state->player, body);
-        if (collision.collided == true && collision.axis.y == 1 &&
-            collision.axis.x == 0) {
-          collision_exists = true;
-        }
-      }
-    }
-    state->on_platform = collision_exists;
-  }
-
-  apply_gravity(state);
-  scene_tick(state->scene, dt);
   return false;
 }
+
 
 void emscripten_free(state_t *state) {
   list_free(asset_get_asset_list());
