@@ -51,6 +51,9 @@ const size_t NUM_PLATFORMS = 4;
 
 const size_t NUM_OBJECTS = 5;
 const double OBSTACLE_PROBABILITY = 0.4;
+const size_t BULLET_LEFT_INDEX = 5;
+const size_t BULLET_RIGHT_INDEX = 6;
+const vector_t BULLET_VEL = (vector_t) {80, 0};
 
 const char *BACKGROUND_PATH = "assets/background_game.png";
 const char *COW_RIGHT = "assets/cow_sprite.png";
@@ -103,22 +106,22 @@ typedef struct platform {
 
 platform_t PLATFORMS[] = {
     {.num_tiles = 3,
-     .tile_heights = (double[]){PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 3,
+     .tile_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
                                 PLATFORM_TILE_DIM * 3},
      .num_tops = 3,
-     .top_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 3,
-                               PLATFORM_TILE_DIM * 3}},
+     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 3,
+                               PLATFORM_TILE_DIM * 4}},
     {.num_tiles = 0,
      .tile_heights = NULL,
      .num_tops = 3,
-     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
-                               PLATFORM_TILE_DIM * 2}},
+     .top_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 3,
+                               PLATFORM_TILE_DIM * 3}},
     {.num_tiles = 3,
-     .tile_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 2,
+     .tile_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 3,
                                 PLATFORM_TILE_DIM * 2},
      .num_tops = 3,
-     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
-                               PLATFORM_TILE_DIM * 2}},
+     .top_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 4,
+                               PLATFORM_TILE_DIM * 3}},
     {.num_tiles = 0,
      .tile_heights = NULL,
      .num_tops = 3,
@@ -290,12 +293,22 @@ object_t objects[] = {
         .velocity = {0, 0},
     },
     {
-        .info = "shooting farmer",
+        .info = "shooting farmer left",
         .color = (color_t){1, 0, 0},
         .mass = 10,
         .width = 50,
         .height = 100,
         .file_path = "assets/farmer_shooting_sprite_flipped.png",
+        .handler = kills_user_handler,
+        .velocity = {0, 0},
+    },
+    {
+        .info = "shooting farmer right",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 50,
+        .height = 100,
+        .file_path = "assets/farmer_shooting_sprite.png",
         .handler = kills_user_handler,
         .velocity = {0, 0},
     },
@@ -309,19 +322,31 @@ object_t objects[] = {
         .handler = kills_user_handler, // shoudl actually be health boost
         .velocity = {0, 0},
     },
-    {.info = "bullet",
+    {
+      .info = "bullet left",
      .color = (color_t){1, 0, 0},
      .mass = 10,
      .width = 10,
      .height = 10,
      .file_path = "assets/bullet_sprite_flipped.png",
      .handler = kills_user_handler,
-     .velocity = {-80, 0}}
+     .velocity = {-80, 0},
+    },
+    {
+      .info = "bullet right",
+     .color = (color_t){1, 0, 0},
+     .mass = 10,
+     .width = 10,
+     .height = 10,
+     .file_path = "assets/bullet_sprite.png",
+     .handler = kills_user_handler,
+     .velocity = {80, 0},
+    }
 
 };
 
 // * GAME OBJECTS
-void make_object(state_t *state, vector_t object_center, object_t object) {
+body_t *make_object(state_t *state, vector_t object_center, object_t object) {
   body_t *body =
       shape_make_rectangle(object.width, object.height, object.mass,
                            object.color, object_center, (void *)object.info);
@@ -330,6 +355,7 @@ void make_object(state_t *state, vector_t object_center, object_t object) {
   create_collision(state->scene, state->player, body, object.handler, state, 0,
                    NULL);
   asset_make_image_with_body(object.file_path, body);
+  return body;
 }
 
 void make_platform_tile(state_t *state, vector_t upper_left,
@@ -353,7 +379,22 @@ void display_clock(state_t *state) {
   free(clock);
 }
 
-// generates random tiles
+// farmers shoot bullets when the cow gets in range
+void farmer_shoot_bullet(state_t *state) {
+  for (size_t i = 0; i < scene_bodies(state->scene); i++) {
+    body_t *body = scene_get_body(state->scene, i);
+    vector_t center = body_get_centroid(body);
+    double distance = center.x - body_get_centroid(state->player).x;
+    if (distance < SHOOTING_THRESHOLD && distance >= 0 && strcmp(body_get_info(body), "shooting farmer left") == 0) {
+      body_t *bullet = make_object(state, center, objects[BULLET_LEFT_INDEX]);
+    }
+    else if (distance > -SHOOTING_THRESHOLD && distance <= 0 && strcmp(body_get_info(body), "shooting farmer right") == 0) {
+      body_t *bullet = make_object(state, center, objects[BULLET_RIGHT_INDEX]);
+    }
+  }
+}
+
+// generates a setup of tiles that make a platform
 void generate_platform(state_t *state, double x, size_t index) {
   double x_coord = x;
   platform_t platform = PLATFORMS[index];
@@ -372,7 +413,7 @@ void generate_platform(state_t *state, double x, size_t index) {
   }
 }
 
-// generates random tiles and obstacles
+// generates the scene with random placement of platforms
 void generate_scene(state_t *state) {
   double x = 0;
   for (size_t i = 0; i < PLATFORMS_PER_SCENE; i++) {
@@ -382,19 +423,19 @@ void generate_scene(state_t *state) {
   }
 }
 
-// generates random obstacles
+// generates random obstacles on top of the platforms
 void generate_objects(state_t *state, double probability) {
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
     if (strcmp(body_get_info(body), "top") == 0) {
       double random = (double)rand() / RAND_MAX;
       if (random < probability) {
-        size_t index = rand() % (NUM_OBJECTS - 1);
+        size_t index = rand() % (NUM_OBJECTS);
         object_t object = objects[index];
         vector_t center = body_get_centroid(body);
         vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
                                                 object.height / 2};
-        make_object(state, object_center, object);
+        body_t *new_object = make_object(state, object_center, object);
       }
     }
   }
@@ -480,7 +521,12 @@ bool emscripten_main(state_t *state) {
   state->time_since_init += dt;
 
   sdl_clear();
-  display_clock(state);
+  char *clock = malloc(sizeof(char) * 32);
+  sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
+  SDL_Rect *bounding_box = sdl_get_rect(MIN.x, MAX.y, 300, 100);
+  asset_make_text(FONT_PATH, *bounding_box, clock, FONT_COLOR);
+  free(clock);
+
 
   // check if cow fell off platform
   if (state->on_platform == true) {
@@ -491,15 +537,9 @@ bool emscripten_main(state_t *state) {
 
   apply_gravity(state);
 
-  /*
-  // Shoot bullets if cow is near shooter enemies
-  for (size_t i = 0; i < scene_bodies(state->scene); i++) {
-    body_t *enemy = scene_get_body(state->scene, i);
-    if (strcmp(body_get_info(enemy), "shooting") == 0) {
-      shoot_bullet(state, enemy);
-    }
+  if (fmod(state->time_since_init, SPAWN_TIME) < dt) {
+    farmer_shoot_bullet(state);
   }
-  */
 
   scene_tick(state->scene, dt);
 
