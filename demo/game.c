@@ -216,7 +216,7 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
   state_t *state = (state_t *)aux;
   vector_t player_cent = body_get_centroid(body1);
   vector_t platform_cent = body_get_centroid(body2);
-  if (player_cent.y > platform_cent.y) {
+  if (player_cent.y > platform_cent.y && fabs(player_cent.x - platform_cent.x) <= PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2) {
     body_reset_y_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
                              .y = body_get_centroid(body2).y +
@@ -225,7 +225,7 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
     state->on_platform = true;
     state->current_height = new_centroid.y;
     state->jump_count = 0;
-  } else if (player_cent.y < platform_cent.y) {
+  } else if (player_cent.y < platform_cent.y && fabs(player_cent.x - platform_cent.x) <= PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2) {
     body_reset_y_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
                              .y = body_get_centroid(body2).y -
@@ -233,7 +233,6 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
     body_set_centroid(body1, new_centroid);
 
   } else if (player_cent.x < platform_cent.x) {
-    printf("entered player x to the left of platform\n");
     body_reset_x_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body2).x -
                                   (PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2),
@@ -241,7 +240,6 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
     body_set_centroid(body1, new_centroid);
 
   } else if (player_cent.x > platform_cent.x) {
-    printf("entered player x to the right of platform\n");
     body_reset_x_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body2).x +
                                   PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
@@ -452,26 +450,25 @@ bool check_player_platform_collision(state_t *state) {
   
   for (size_t i = 1; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
-    
     char *info = (char *)body_get_info(body);
-    if (strcmp(info, PLATFORM_TILE_INFO) == 0 || strcmp(info, PLATFORM_TOP_INFO) == 0) {
+    if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
+        strcmp(info, PLATFORM_TOP_INFO) == 0) {
       collision_info_t collision = find_collision(state->player, body);
       if (collision.collided) {
         vector_t player_cen = body_get_centroid(player);
         vector_t body_cen = body_get_centroid(body);
-        if (player_cen.y > body_cen.y) {
-          return true;
-        } else if (player_cen.y < body_cen.y) {
-          body_reset_y_vel(player);
-        } else if (player_cen.x < body_cen.x) {
-          if (body_get_velocity(state->player).x > 0) {
-            body_reset_x_vel(state->player);
-          }
-        } else if (player_cen.x > body_cen.x) {
-          if (body_get_velocity(state->player).x < 0) {
-            body_reset_x_vel(state->player);
-          }
-        }
+        if (player_cen.y > body_cen.y && fabs(player_cen.x - body_cen.x) < PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2) {
+          out = true;
+        } 
+        // if (player_cen.x < body_cen.x && fabs(player_cen.y - body_cen.y) < PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2) {
+        //   if (body_get_velocity(state->player).x > 0) {
+        //     body_reset_x_vel(state->player);
+        //   }
+        // } else if (player_cen.x > body_cen.x && fabs(player_cen.y - body_cen.y) < PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2) {
+        //   if (body_get_velocity(state->player).x < 0) {
+        //     body_reset_x_vel(state->player);
+        //   }
+        // }
       }
     }
   }
@@ -487,11 +484,10 @@ bool emscripten_main(state_t *state) {
 
   // check if cow fell off platform
   if (state->on_platform == true) {
-    if (!check_player_platform_collision(state) ) {
+    if (!check_player_platform_collision(state)) {
       state->on_platform = false;
     } 
   }
-
 
   apply_gravity(state);
 
