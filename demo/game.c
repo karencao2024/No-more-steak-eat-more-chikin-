@@ -39,30 +39,6 @@ const double PLATFORM_TILE_DIM = 50;
 const double PLATFORMS_PER_SCENE = 5;
 const double TILES_PER_PLATFORM = 4;
 
-const char *SPIKES_INFO = "spikes";
-const color_t SPIKES_COLOR = (color_t){1, 0, 0}; // red
-const double SPIKES_MASS = 10;
-const double SPIKES_WIDTH = 100;
-const double SPIKES_HEIGHT = 50;
-
-const char *FARMER_INFO = "farmer";
-const color_t FARMER_COLOR = (color_t){1, 0, 0}; // red
-const double FARMER_MASS = 10;
-const double FARMER_WIDTH = 50;
-const double FARMER_HEIGHT = 100;
-
-const char *SHOOTING_FARMER_INFO = "shooting";
-const color_t SHOOTING_FARMER_COLOR = (color_t){1, 0, 0}; // red
-const double SHOOTING_FARMER_MASS = 10;
-const double SHOOTING_FARMER_WIDTH = 50;
-const double SHOOTING_FARMER_HEIGHT = 100;
-
-const char *BULLET_INFO = "bullet";
-const color_t BULLET_COLOR = (color_t){0, 1, 0};
-const double BULLET_WIDTH = 5;
-const double BULLET_LENGTH = 20;
-const double BULLET_MASS = 10;
-const vector_t BULLET_VEL = {80, 0};
 const double SPAWN_TIME = 2;
 const double SHOOTING_THRESHOLD = 100;
 
@@ -75,16 +51,12 @@ const size_t NUM_PLATFORMS = 4;
 
 const char *BACKGROUND_PATH = "assets/background_game.png";
 const char *COW_RIGHT = "assets/cow_sprite.png";
-const char *FARMER_PATH = "assets/farmer.png";
 const char *COW_LEFT = "assets/cow_sprite_flipped.png";
-const char *BULLET_PATH = "assets/bullet_sprite.png";
 const char *FONT_PATH = "assets/font.ttf";
 const char *PLATFORM_TILE_PATH = "assets/medium_platform_sprite.png";
 const char *PLATFORM_TOP_PATH = "assets/platform_grass_sprite.png";
 const char *COW_DUCK = "assets/cow_bent_sprite.png";
-const char *SPIKES_PATH =
-    "assets/spikes.png"; // https://kairosolo.itch.io/simple-pixel-art-spikes
-                         // source of file
+
 
 struct state {
   body_t *player;
@@ -121,104 +93,98 @@ typedef struct platform {
   double *top_heights;
 } platform_t;
 
-platform_t PLATFORMS[] = {
-    {.num_tiles = 3,
-     .tile_heights = (double[]){100, 100, 150},
-     .num_tops = 3,
-     .top_heights = (double[]){100, 150, 200}
-    },
-    {.num_tiles = 0,
-     .tile_heights = NULL,
-     .num_tops = 3,
-     .top_heights = (double[]){150, 150, 150}
-    },
-    {.num_tiles = 3,
-     .tile_heights = (double[]){100, 150, 100},
-     .num_tops = 3,
-     .top_heights = (double[]){150, 200, 150}
-    },
-    {.num_tiles = 0,
-     .tile_heights = NULL,
-     .num_tops = 3,
-     .top_heights = (double[]){100, 100, 100}
-    }
-  };
+platform_t PLATFORMS[] = {{.num_tiles = 3,
+                           .tile_heights = (double[]){100, 100, 150},
+                           .num_tops = 3,
+                           .top_heights = (double[]){100, 150, 200}},
+                          {.num_tiles = 0,
+                           .tile_heights = NULL,
+                           .num_tops = 3,
+                           .top_heights = (double[]){150, 150, 150}},
+                          {.num_tiles = 3,
+                           .tile_heights = (double[]){100, 150, 100},
+                           .num_tops = 3,
+                           .top_heights = (double[]){150, 200, 150}},
+                          {.num_tiles = 0,
+                           .tile_heights = NULL,
+                           .num_tops = 3,
+                           .top_heights = (double[]){100, 100, 100}}};
 vector_t vec_unit(vector_t v) {
-    double mag = sqrt(v.x * v.x + v.y * v.y);
-    if (mag == 0) {
-        return (vector_t){0, 0}; 
-    }
-    return (vector_t){v.x / mag, v.y / mag};
+  double mag = sqrt(v.x * v.x + v.y * v.y);
+  if (mag == 0) {
+    return (vector_t){0, 0};
+  }
+  return (vector_t){v.x / mag, v.y / mag};
 }
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   body_t *player = state->player;
   vector_t vel = body_get_velocity(player);
-  if (state->immobile_timer > 0){
+  if (state->immobile_timer > 0) {
     return;
   }
   if (type == KEY_PRESSED && type != KEY_RELEASED) {
     switch (key) {
-      case LEFT_ARROW:
-        if (state->prev_key_press != LEFT_ARROW) {
-          asset_remove_body(player);
-          asset_make_image_with_body(COW_LEFT, player);
-          state->prev_key_press = LEFT_ARROW;
-        }
-        vel.x = PLAYER_DEFAULT_SPEED * -1;
-        break;
-      case RIGHT_ARROW:
-        if (state->prev_key_press != RIGHT_ARROW) {
-          asset_remove_body(player);
-          asset_make_image_with_body(COW_RIGHT, player);
-          state->prev_key_press = RIGHT_ARROW;
-        }
-        vel.x = PLAYER_DEFAULT_SPEED;
-        break;
-      case UP_ARROW:
-        if (state->jump_count < 2 && type == KEY_PRESSED) {
-          vector_t vel = body_get_velocity(state->player);
-          vel.y = 0;
-          body_set_velocity(state->player, vel);
-          body_add_impulse(state->player, PLAYER_JUMP_IMPULSE);
-          state->jump_count++;
-          state->on_platform = false;
-          state->up_pressed = true;
-        }
-        break;
-      case DOWN_ARROW:
-        if (!state->is_ducking){
-          asset_remove_body(player);
-          asset_make_image_with_body(COW_DUCK, player);
-          state->is_ducking = true;
-        }
-        break;
-      case 'd':
-        if(state->dash_points > 0 && !state->is_dashing){
-          vector_t direction = vec_unit(body_get_velocity(player));
-          vector_t dash_velocity = vec_multiply(2.0, direction);
-          body_set_velocity(player, dash_velocity);
-          state->is_dashing = true;
-          state->dash_timer = 1.0;
-          state->dash_points--;
-        }
-        break;
+    case LEFT_ARROW:
+      if (state->prev_key_press != LEFT_ARROW) {
+        asset_remove_body(player);
+        asset_make_image_with_body(COW_LEFT, player);
+        state->prev_key_press = LEFT_ARROW;
+      }
+      vel.x = PLAYER_DEFAULT_SPEED * -1;
+      break;
+    case RIGHT_ARROW:
+      if (state->prev_key_press != RIGHT_ARROW) {
+        asset_remove_body(player);
+        asset_make_image_with_body(COW_RIGHT, player);
+        state->prev_key_press = RIGHT_ARROW;
+      }
+      vel.x = PLAYER_DEFAULT_SPEED;
+      break;
+    case UP_ARROW:
+      if (state->jump_count < 2 && type == KEY_PRESSED) {
+        vector_t vel = body_get_velocity(state->player);
+        vel.y = 0;
+        body_set_velocity(state->player, vel);
+        body_add_impulse(state->player, PLAYER_JUMP_IMPULSE);
+        state->jump_count++;
+        state->on_platform = false;
+        state->up_pressed = true;
+      }
+      break;
+    case DOWN_ARROW:
+      if (!state->is_ducking) {
+        asset_remove_body(player);
+        asset_make_image_with_body(COW_DUCK, player);
+        state->is_ducking = true;
+      }
+      break;
+    case 'd':
+      if (state->dash_points > 0 && !state->is_dashing) {
+        vector_t direction = vec_unit(body_get_velocity(player));
+        vector_t dash_velocity = vec_multiply(2.0, direction);
+        body_set_velocity(player, dash_velocity);
+        state->is_dashing = true;
+        state->dash_timer = 1.0;
+        state->dash_points--;
+      }
+      break;
     }
-  } else if(type == KEY_RELEASED){
-    if (state->prev_key_press == RIGHT_ARROW || state->prev_key_press == LEFT_ARROW) {
+  } else if (type == KEY_RELEASED) {
+    if (state->prev_key_press == RIGHT_ARROW ||
+        state->prev_key_press == LEFT_ARROW) {
       vel.x = 0;
     }
-    if (key == DOWN_ARROW && state->is_ducking){
+    if (key == DOWN_ARROW && state->is_ducking) {
       asset_remove_body(player);
-      if (state->prev_key_press == LEFT_ARROW){
+      if (state->prev_key_press == LEFT_ARROW) {
         asset_make_image_with_body(COW_LEFT, player);
-      }
-      else{
+      } else {
         asset_make_image_with_body(COW_RIGHT, player);
       }
       state->is_ducking = false;
     }
-    if (state->up_pressed){
+    if (state->up_pressed) {
       state->up_pressed = false;
     }
   }
@@ -230,11 +196,11 @@ void apply_gravity(state_t *state) {
     // vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
     // body_add_force(state->player, gravity);
     vector_t vel = body_get_velocity(state->player);
-    if(vel.y < 0 || !state->up_pressed){
+    if (vel.y < 0 || !state->up_pressed) {
       vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
       body_add_force(state->player, gravity);
     }
-  } 
+  }
   // else {
   //   vector_t new_center = {.x = body_get_centroid(state->player).x,
   //                          .y = state->current_height};
@@ -257,13 +223,15 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
   // }
   // !! need to implement collision on all other angles
 
-  //improved collision detection
+  // improved collision detection
   state_t *state = (state_t *)aux;
-  if (axis.y > 0){
+  if (axis.y > 0) {
     vector_t vel = body_get_velocity(body1);
     vel.y = 0;
     body_set_velocity(body1, vel);
-    vector_t new_centroid = {.x = body_get_centroid(body1).x, .y = body_get_centroid(body2).y + PLATFORM_TILE_DIM/2 + COW_HEIGHT/2};
+    vector_t new_centroid = {.x = body_get_centroid(body1).x,
+                             .y = body_get_centroid(body2).y +
+                                  PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
     body_set_centroid(body1, new_centroid);
     state->on_platform = true;
     state->current_height = new_centroid.y;
@@ -290,56 +258,54 @@ void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
 }
 
 object_t objects[] = {
-  {
-    .info = "spikes",
-    .color = (color_t) {1, 0, 0},
-    .mass = 10,
-    .width = 100,
-    .height = 50,
-    .file_path = "assets/stake_object_sprite.png",
-    .handler = reset_user_handler,
-    .velocity = {0, 0},
-  },
-  {
-    .info = "stationary farmer",
-    .color = (color_t) {1, 0, 0},
-    .mass = 10,
-    .width = 50,
-    .height = 100,
-    .file_path = "assets/farmer_stake_sprite_flipped.png",
-    .handler = reset_user_handler,
-    .velocity = {0, 0},
-  },
-  {
-    .info = "shooting farmer",
-    .color = (color_t) {1, 0, 0},
-    .mass = 10,
-    .width = 50,
-    .height = 100,
-    .file_path = "assets/farmer_shooting_sprite_flipped.png",
-    .handler = kills_user_handler,
-    .velocity = {0, 0},
-  },
-  {
-    .info = "grass",
-    .color = (color_t) {1, 0, 0},
-    .mass = 10,
-    .width = 50,
-    .height = 50,
-    .file_path = "assets/health_grass_sprite.png",
-    .handler = kills_user_handler, // shoudl actually be health boost
-    .velocity = {0, 0},
-  },
-  {
-    .info = "bullet",
-    .color = (color_t) {1, 0, 0},
-    .mass = 10,
-    .width = 10,
-    .height = 10,
-    .file_path = "assets/bullet_sprite_flipped.png",
-    .handler = kills_user_handler,
-    .velocity = {-80, 0}
-  }
+    {
+        .info = "spikes",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 100,
+        .height = 50,
+        .file_path = "assets/stake_object_sprite.png",
+        .handler = reset_user_handler,
+        .velocity = {0, 0},
+    },
+    {
+        .info = "stationary farmer",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 50,
+        .height = 100,
+        .file_path = "assets/farmer_stake_sprite_flipped.png",
+        .handler = reset_user_handler,
+        .velocity = {0, 0},
+    },
+    {
+        .info = "shooting farmer",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 50,
+        .height = 100,
+        .file_path = "assets/farmer_shooting_sprite_flipped.png",
+        .handler = kills_user_handler,
+        .velocity = {0, 0},
+    },
+    {
+        .info = "grass",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 50,
+        .height = 50,
+        .file_path = "assets/health_grass_sprite.png",
+        .handler = kills_user_handler, // shoudl actually be health boost
+        .velocity = {0, 0},
+    },
+    {.info = "bullet",
+     .color = (color_t){1, 0, 0},
+     .mass = 10,
+     .width = 10,
+     .height = 10,
+     .file_path = "assets/bullet_sprite_flipped.png",
+     .handler = kills_user_handler,
+     .velocity = {-80, 0}}
 
 };
 
@@ -350,12 +316,13 @@ void make_object(state_t *state, vector_t object_center, object_t object) {
                            object.color, object_center, (void *)object.info);
   body_set_velocity(body, object.velocity);
   scene_add_body(state->scene, body);
-  create_collision(state->scene, state->player, body, object.handler,
-                   state, 0, NULL);
+  create_collision(state->scene, state->player, body, object.handler, state, 0,
+                   NULL);
   asset_make_image_with_body(object.file_path, body);
 }
 
-void make_platform_tile(state_t *state, vector_t upper_left, const char *file_path, const char *platform_info) {
+void make_platform_tile(state_t *state, vector_t upper_left,
+                        const char *file_path, const char *platform_info) {
   vector_t center = {.x = upper_left.x + PLATFORM_TILE_DIM / 2,
                      .y = upper_left.y + PLATFORM_TILE_DIM / 2};
   body_t *platform =
@@ -380,7 +347,8 @@ void generate_platform(state_t *state, double x, size_t index) {
   platform_t platform = PLATFORMS[index];
   for (size_t i = 0; i < platform.num_tiles; i++) {
     vector_t upper_left = (vector_t){x_coord, platform.tile_heights[i]};
-    make_platform_tile(state, upper_left, PLATFORM_TILE_PATH, PLATFORM_TILE_INFO);
+    make_platform_tile(state, upper_left, PLATFORM_TILE_PATH,
+                       PLATFORM_TILE_INFO);
     x_coord = x_coord + PLATFORM_TILE_DIM;
   }
 
@@ -390,7 +358,6 @@ void generate_platform(state_t *state, double x, size_t index) {
     make_platform_tile(state, upper_left, PLATFORM_TOP_PATH, PLATFORM_TOP_INFO);
     x_coord = x_coord + PLATFORM_TILE_DIM;
   }
-
 }
 
 void generate_scene(state_t *state) {
@@ -404,7 +371,7 @@ void generate_scene(state_t *state) {
 
 // * EMSCRIPTEN
 state_t *emscripten_init() {
-  srand((unsigned)time(NULL)); //not sure if this code is allowed
+  srand((unsigned)time(NULL)); // not sure if this code is allowed
   asset_cache_init();
   sdl_init(MIN, MAX);
   state_t *state = malloc(sizeof(state_t));
@@ -427,7 +394,8 @@ state_t *emscripten_init() {
   // make ground
   for (size_t i = 0; i < MAX.x / PLATFORM_TILE_DIM; i++) {
     vector_t upper_left = {.x = i * PLATFORM_TILE_DIM, .y = PLATFORM_TILE_DIM};
-    make_platform_tile(state, upper_left, PLATFORM_TILE_PATH, PLATFORM_TILE_INFO);
+    make_platform_tile(state, upper_left, PLATFORM_TILE_PATH,
+                       PLATFORM_TILE_INFO);
   }
 
   generate_scene(state);
@@ -454,22 +422,23 @@ bool emscripten_main(state_t *state) {
 
   state->on_platform = false;
 
-  // Detect platform collision 
+  // Detect platform collision
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
     char *info = (char *)body_get_info(body);
-    
-    if (strcmp(info, PLATFORM_TILE_INFO) == 0 || 
+
+    if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
         strcmp(info, PLATFORM_TOP_INFO) == 0) {
       collision_info_t collision = find_collision(state->player, body);
-      
+
       if (collision.collided && collision.axis.y > 0) {
         state->on_platform = true;
-        state->jump_count = 0; 
+        state->jump_count = 0;
         vector_t pos = body_get_centroid(state->player);
-        pos.y = body_get_centroid(body).y + PLATFORM_TILE_DIM/2 + COW_HEIGHT/2;
+        pos.y =
+            body_get_centroid(body).y + PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2;
         body_set_centroid(state->player, pos);
-        
+
         // Stop vertical movement
         vector_t vel = body_get_velocity(state->player);
         vel.y = 0;
@@ -503,7 +472,6 @@ bool emscripten_main(state_t *state) {
   sdl_show();
   return false;
 }
-
 
 void emscripten_free(state_t *state) {
   list_free(asset_get_asset_list());
