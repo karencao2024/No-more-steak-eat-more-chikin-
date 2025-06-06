@@ -80,7 +80,6 @@ void asset_render(asset_t *asset);
  */
 void asset_destroy(asset_t *asset);
 
-
 /**
  * Replaces the asset associated with body with passed in asset
  */

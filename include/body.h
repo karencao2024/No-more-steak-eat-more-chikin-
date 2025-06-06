@@ -207,7 +207,6 @@ bool body_is_removed(body_t *body);
  */
 void body_free(body_t *body);
 
-
 /**
  * Resets the x component of velocity to 0
  */

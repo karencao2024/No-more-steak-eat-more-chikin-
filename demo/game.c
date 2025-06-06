@@ -124,7 +124,6 @@ platform_t PLATFORMS[] = {
      .num_tops = 3,
      .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
                                PLATFORM_TILE_DIM * 2}}};
-                               
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   body_t *player = state->player;
@@ -234,6 +233,7 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
     body_set_centroid(body1, new_centroid);
 
   } else if (player_cent.x < platform_cent.x) {
+    printf("entered player x to the left of platform\n");
     body_reset_x_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body2).x -
                                   (PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2),
@@ -241,6 +241,7 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
     body_set_centroid(body1, new_centroid);
 
   } else if (player_cent.x > platform_cent.x) {
+    printf("entered player x to the right of platform\n");
     body_reset_x_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body2).x +
                                   PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
@@ -445,38 +446,37 @@ state_t *emscripten_init() {
   return state;
 }
 
-vector_t check_player_platform_collision(state_t *state) {
+bool check_player_platform_collision(state_t *state) {
   body_t *player = state->player;
-  vector_t player_cen = body_get_centroid(player);
+  bool out = false;
+  
   for (size_t i = 1; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
-    vector_t body_cen = body_get_centroid(body);
+    
     char *info = (char *)body_get_info(body);
-    if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
-        strcmp(info, PLATFORM_TOP_INFO) == 0) {
+    if (strcmp(info, PLATFORM_TILE_INFO) == 0 || strcmp(info, PLATFORM_TOP_INFO) == 0) {
       collision_info_t collision = find_collision(state->player, body);
       if (collision.collided) {
-        vector_t axis;
+        vector_t player_cen = body_get_centroid(player);
+        vector_t body_cen = body_get_centroid(body);
         if (player_cen.y > body_cen.y) {
-          axis.x = 0;
-          axis.y = 1;
+          return true;
         } else if (player_cen.y < body_cen.y) {
-          axis.x = 0;
-          axis.y = -1;
+          body_reset_y_vel(player);
         } else if (player_cen.x < body_cen.x) {
-          axis.x = -1;
-          axis.y = 0;
-        } else {
-          axis.x = 1;
-          axis.y = 0;
+          if (body_get_velocity(state->player).x > 0) {
+            body_reset_x_vel(state->player);
+          }
+        } else if (player_cen.x > body_cen.x) {
+          if (body_get_velocity(state->player).x < 0) {
+            body_reset_x_vel(state->player);
+          }
         }
-        return axis;
       }
     }
   }
-  return VEC_ZERO;
+  return out;
 }
-
 
 bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
@@ -487,14 +487,11 @@ bool emscripten_main(state_t *state) {
 
   // check if cow fell off platform
   if (state->on_platform == true) {
-    vector_t axis = check_player_platform_collision(state);
-    if (axis.x == 0 && axis.y == 0) {
+    if (!check_player_platform_collision(state) ) {
       state->on_platform = false;
-    } else if ((axis.x == -1 && body_get_velocity(state->player).x > 0) ||
-               (axis.x == 1 && body_get_velocity(state->player).x < 0)) {
-      body_reset_x_vel(state->player);
-    }
+    } 
   }
+
 
   apply_gravity(state);
 
