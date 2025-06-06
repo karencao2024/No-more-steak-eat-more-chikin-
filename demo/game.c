@@ -103,6 +103,17 @@ struct state {
   bool is_ducking;
 };
 
+typedef struct object {
+  char *info;
+  color_t color;
+  double mass;
+  double width;
+  double height;
+  char *file_path;
+  collision_handler_t handler;
+  vector_t velocity;
+} object_t;
+
 typedef struct platform {
   size_t num_tiles;
   double *tile_heights;
@@ -278,9 +289,73 @@ void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
   asset_remove_body(body1);
 }
 
-// * OBSTACLES
+object_t objects[] = {
+  {
+    .info = "spikes",
+    .color = (color_t) {1, 0, 0},
+    .mass = 10,
+    .width = 100,
+    .height = 50,
+    .file_path = "assets/stake_object_sprite.png",
+    .handler = reset_user_handler,
+    .velocity = {0, 0},
+  },
+  {
+    .info = "stationary farmer",
+    .color = (color_t) {1, 0, 0},
+    .mass = 10,
+    .width = 50,
+    .height = 100,
+    .file_path = "assets/farmer_stake_sprite_flipped.png",
+    .handler = reset_user_handler,
+    .velocity = {0, 0},
+  },
+  {
+    .info = "shooting farmer",
+    .color = (color_t) {1, 0, 0},
+    .mass = 10,
+    .width = 50,
+    .height = 100,
+    .file_path = "assets/farmer_shooting_sprite_flipped.png",
+    .handler = kills_user_handler,
+    .velocity = {0, 0},
+  },
+  {
+    .info = "grass",
+    .color = (color_t) {1, 0, 0},
+    .mass = 10,
+    .width = 50,
+    .height = 50,
+    .file_path = "assets/health_grass_sprite.png",
+    .handler = kills_user_handler, // shoudl actually be health boost
+    .velocity = {0, 0},
+  },
+  {
+    .info = "bullet",
+    .color = (color_t) {1, 0, 0},
+    .mass = 10,
+    .width = 10,
+    .height = 10,
+    .file_path = "assets/bullet_sprite_flipped.png",
+    .handler = kills_user_handler,
+    .velocity = {-80, 0}
+  }
 
-void make_platform_tile(state_t *state, vector_t upper_left, char *file_path, char *platform_info) {
+};
+
+// * GAME OBJECTS
+void make_object(state_t *state, vector_t object_center, object_t object) {
+  body_t *body =
+      shape_make_rectangle(object.width, object.height, object.mass,
+                           object.color, object_center, (void *)object.info);
+  body_set_velocity(body, object.velocity);
+  scene_add_body(state->scene, body);
+  create_collision(state->scene, state->player, body, object.handler,
+                   state, 0, NULL);
+  asset_make_image_with_body(object.file_path, body);
+}
+
+void make_platform_tile(state_t *state, vector_t upper_left, const char *file_path, const char *platform_info) {
   vector_t center = {.x = upper_left.x + PLATFORM_TILE_DIM / 2,
                      .y = upper_left.y + PLATFORM_TILE_DIM / 2};
   body_t *platform =
@@ -290,58 +365,6 @@ void make_platform_tile(state_t *state, vector_t upper_left, char *file_path, ch
   create_collision(state->scene, state->player, platform,
                    platform_collision_handler, state, 0, NULL);
   asset_make_image_with_body(file_path, platform);
-}
-
-
-void make_spikes(state_t *state, vector_t spikes_center) {
-  body_t *spikes =
-      shape_make_rectangle(SPIKES_WIDTH, SPIKES_HEIGHT, SPIKES_MASS,
-                           SPIKES_COLOR, spikes_center, (void *)SPIKES_INFO);
-  scene_add_body(state->scene, spikes);
-  create_collision(state->scene, state->player, spikes, reset_user_handler,
-                   state, 0, NULL);
-  asset_make_image_with_body(SPIKES_PATH, spikes);
-}
-
-body_t *make_bullet(state_t *state, vector_t bullet_center) {
-  body_t *bullet =
-      shape_make_rectangle(BULLET_WIDTH, BULLET_LENGTH, BULLET_MASS,
-                           BULLET_COLOR, bullet_center, (void *)BULLET_INFO);
-  body_set_velocity(bullet, BULLET_VEL);
-  scene_add_body(state->scene, bullet);
-  asset_make_image_with_body(BULLET_PATH, bullet);
-  return bullet;
-}
-
-void make_farmer(state_t *state, vector_t farmer_center) {
-  body_t *farmer =
-      shape_make_rectangle(FARMER_WIDTH, FARMER_HEIGHT, FARMER_MASS,
-                           FARMER_COLOR, farmer_center, (void *)FARMER_INFO);
-  scene_add_body(state->scene, farmer);
-  create_collision(state->scene, state->player, farmer, kills_user_handler,
-                   state, 0, NULL);
-  asset_make_image_with_body(FARMER_PATH, farmer);
-}
-
-void make_shooting_farmer(state_t *state, vector_t shooting_farmer_center) {
-  body_t *shooting_farmer = shape_make_rectangle(
-      SHOOTING_FARMER_WIDTH, SHOOTING_FARMER_HEIGHT, SHOOTING_FARMER_MASS,
-      SHOOTING_FARMER_COLOR, shooting_farmer_center,
-      (void *)SHOOTING_FARMER_INFO);
-  scene_add_body(state->scene, shooting_farmer);
-  create_collision(state->scene, state->player, shooting_farmer,
-                   kills_user_handler, state, 0, NULL);
-  asset_make_image_with_body(FARMER_PATH,
-                             shooting_farmer); // farmer path for now
-}
-
-void shoot_bullet(state_t *state, body_t *shooter) {
-  vector_t center = body_get_centroid(shooter);
-  vector_t player_center = body_get_centroid(state->player);
-  if (fabs(player_center.x - center.x) < SHOOTING_THRESHOLD) {
-    body_t *bullet = make_bullet(state, center);
-    create_destructive_collision(state->scene, bullet, state->player);
-  }
 }
 
 void display_clock(state_t *state) {
@@ -409,8 +432,8 @@ state_t *emscripten_init() {
 
   generate_scene(state);
 
-  // vector_t random = {.x = CENTER.x, .y = CENTER.y - 100};
-  // make_platform_tile(state, random);
+  vector_t random = {.x = CENTER.x, .y = CENTER.y - 100};
+  make_object(state, random, objects[3]);
   // test spikes
   // vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
   // make_spikes(state, spike_center);
@@ -460,6 +483,7 @@ bool emscripten_main(state_t *state) {
     apply_gravity(state);
   }
 
+  /*
   // Shoot bullets if cow is near shooter enemies
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *enemy = scene_get_body(state->scene, i);
@@ -467,6 +491,7 @@ bool emscripten_main(state_t *state) {
       shoot_bullet(state, enemy);
     }
   }
+  */
 
   scene_tick(state->scene, dt);
 
