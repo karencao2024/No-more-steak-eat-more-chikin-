@@ -80,4 +80,10 @@ void asset_render(asset_t *asset);
  */
 void asset_destroy(asset_t *asset);
 
+
+/**
+ * Replaces the asset associated with body with passed in asset
+ */
+void asset_replace(body_t *body, const char *filepath);
+
 #endif // #ifndef __ASSET_H__

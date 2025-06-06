@@ -100,6 +100,9 @@ vector_t vec_rotate(vector_t v, double angle);
  */
 double vec_get_length(vector_t v);
 
-
+/**
+ * Returns unit vector in same direction
+ */
+vector_t vec_get_unit(vector_t v);
 
 #endif // #ifndef __VECTOR_H__

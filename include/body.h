@@ -207,4 +207,15 @@ bool body_is_removed(body_t *body);
  */
 void body_free(body_t *body);
 
+
+/**
+ * Resets the x component of velocity to 0
+ */
+void body_reset_x_vel(body_t *body);
+
+/**
+ * Resets the y component of velocity to 0
+ */
+void body_reset_y_vel(body_t *body);
+
 #endif // #ifndef __BODY_H__

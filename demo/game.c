@@ -63,18 +63,23 @@ const char *COW_DUCK = "assets/cow_bent_sprite.png";
 struct state {
   body_t *player;
   scene_t *scene;
+
+  double time_since_init;
+
   bool on_platform;
   double current_height;
+
   arrow_key_t prev_key_press;
-  double time_since_init;
   bool up_pressed;
-  bool ducking;
-  bool is_dashing;
   int jump_count;
+  bool ducking;
+
+  bool is_dashing;
+  bool is_ducking;
+
   int dash_points;
   double dash_timer;
   double immobile_timer;
-  bool is_ducking;
 };
 
 typedef struct object {
@@ -88,6 +93,7 @@ typedef struct object {
   vector_t velocity;
 } object_t;
 
+// ? can you explain what each of things mean?
 typedef struct platform {
   size_t num_tiles;
   double *tile_heights;
@@ -95,29 +101,30 @@ typedef struct platform {
   double *top_heights;
 } platform_t;
 
-platform_t PLATFORMS[] = {{.num_tiles = 3,
-                           .tile_heights = (double[]){PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 3},
-                           .num_tops = 3,
-                           .top_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 3}},
-                          {.num_tiles = 0,
-                           .tile_heights = NULL,
-                           .num_tops = 3,
-                           .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}},
-                          {.num_tiles = 3,
-                           .tile_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2},
-                           .num_tops = 3,
-                           .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}},
-                          {.num_tiles = 0,
-                           .tile_heights = NULL,
-                           .num_tops = 3,
-                           .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}}};
-vector_t vec_unit(vector_t v) {
-  double mag = sqrt(v.x * v.x + v.y * v.y);
-  if (mag == 0) {
-    return (vector_t){0, 0};
-  }
-  return (vector_t){v.x / mag, v.y / mag};
-}
+platform_t PLATFORMS[] = {
+    {.num_tiles = 3,
+     .tile_heights = (double[]){PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 3,
+                                PLATFORM_TILE_DIM * 3},
+     .num_tops = 3,
+     .top_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 3,
+                               PLATFORM_TILE_DIM * 3}},
+    {.num_tiles = 0,
+     .tile_heights = NULL,
+     .num_tops = 3,
+     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
+                               PLATFORM_TILE_DIM * 2}},
+    {.num_tiles = 3,
+     .tile_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 2,
+                                PLATFORM_TILE_DIM * 2},
+     .num_tops = 3,
+     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
+                               PLATFORM_TILE_DIM * 2}},
+    {.num_tiles = 0,
+     .tile_heights = NULL,
+     .num_tops = 3,
+     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
+                               PLATFORM_TILE_DIM * 2}}};
+                               
 
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   body_t *player = state->player;
@@ -129,41 +136,35 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
     switch (key) {
     case LEFT_ARROW:
       if (state->prev_key_press != LEFT_ARROW) {
-        asset_remove_body(player);
-        asset_make_image_with_body(COW_LEFT, player);
+        asset_replace(player, COW_LEFT);
         state->prev_key_press = LEFT_ARROW;
       }
       vel.x = PLAYER_DEFAULT_SPEED * -1;
       break;
     case RIGHT_ARROW:
       if (state->prev_key_press != RIGHT_ARROW) {
-        asset_remove_body(player);
-        asset_make_image_with_body(COW_RIGHT, player);
+        asset_replace(player, COW_RIGHT);
         state->prev_key_press = RIGHT_ARROW;
       }
       vel.x = PLAYER_DEFAULT_SPEED;
       break;
     case UP_ARROW:
-    //state->jump_count < 2 &&
       if (!state->up_pressed && state->jump_count < 2) {
-        // vector_t vel = body_get_velocity(state->player);
-        // vel.y = 0;
-        // body_set_velocity(state->player, vel);
-        body_add_impulse(state->player, PLAYER_JUMP_IMPULSE);
+        body_reset_y_vel(player);
+        body_add_impulse(player, PLAYER_JUMP_IMPULSE);
         state->on_platform = false;
         state->up_pressed = true;
       }
       break;
     case DOWN_ARROW:
       if (!state->is_ducking) {
-        asset_remove_body(player);
-        asset_make_image_with_body(COW_DUCK, player);
+        asset_replace(player, COW_DUCK);
         state->is_ducking = true;
       }
       break;
     case 'd':
       if (state->dash_points > 0 && !state->is_dashing) {
-        vector_t direction = vec_unit(body_get_velocity(player));
+        vector_t direction = vec_get_unit(body_get_velocity(player));
         vector_t dash_velocity = vec_multiply(2.0, direction);
         body_set_velocity(player, dash_velocity);
         state->is_dashing = true;
@@ -181,11 +182,10 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
     //   vel.x = 0;
     // }
     if (key == DOWN_ARROW && state->is_ducking) {
-      asset_remove_body(player);
       if (state->prev_key_press == LEFT_ARROW) {
-        asset_make_image_with_body(COW_LEFT, player);
+        asset_replace(player, COW_LEFT);
       } else {
-        asset_make_image_with_body(COW_RIGHT, player);
+        asset_replace(player, COW_RIGHT);
       }
       state->is_ducking = false;
     }
@@ -197,17 +197,11 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   body_set_velocity(player, vel);
 }
 
-
-// applies gravity to player only if not on platform 
+// applies gravity to player only if not on platform
 void apply_gravity(state_t *state) {
   if (!state->on_platform) {
     vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
     body_add_force(state->player, gravity);
-    // vector_t vel = body_get_velocity(state->player);
-    // if (vel.y < 0 || !state->up_pressed) {
-    //   vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
-    //   body_add_force(state->player, gravity);
-    // }
   } else {
     vector_t new_center = {.x = body_get_centroid(state->player).x,
                            .y = state->current_height};
@@ -216,63 +210,46 @@ void apply_gravity(state_t *state) {
 }
 
 // body1 is the player
-// going to just manually check the centroids of both bodies, but will ask in oh what the axis means. not working for me, its like always 1 or 0
+// going to just manually check the centroids of both bodies, but will ask in oh
+// what the axis means. not working for me, its like always 1 or 0
 void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
                                 void *aux, double force_const) {
   state_t *state = (state_t *)aux;
   vector_t player_cent = body_get_centroid(body1);
   vector_t platform_cent = body_get_centroid(body2);
   if (player_cent.y > platform_cent.y) {
-    vector_t vel = body_get_velocity(body1);
-    vel.y = 0;
-    body_set_velocity(body1, vel);
+    body_reset_y_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
                              .y = body_get_centroid(body2).y +
                                   PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
-    body_set_centroid(body1, new_centroid);
+    body_set_centroid(body1, new_centroid); // ! maybe take out these functions
     state->on_platform = true;
     state->current_height = new_centroid.y;
     state->jump_count = 0;
   } else if (player_cent.y < platform_cent.y) {
-    vector_t vel = body_get_velocity(body1);
-    vel.y = 0;
-    body_set_velocity(body1, vel);
+    body_reset_y_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
                              .y = body_get_centroid(body2).y -
                                   (PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2)};
     body_set_centroid(body1, new_centroid);
 
   } else if (player_cent.x < platform_cent.x) {
-    vector_t vel = body_get_velocity(body1);
-    vel.x = 0;
-    body_set_velocity(body1, vel);
+    body_reset_x_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body2).x -
                                   (PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2),
                              .y = body_get_centroid(body1).y};
     body_set_centroid(body1, new_centroid);
 
   } else if (player_cent.x > platform_cent.x) {
-    vector_t vel = body_get_velocity(body1);
-    vel.x = 0;
-    body_set_velocity(body1, vel);
+    body_reset_x_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body2).x +
                                   PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
                              .y = body_get_centroid(body1).y};
     body_set_centroid(body1, new_centroid);
-
   }
-  // else if (axis.y < 0) {
-  //   vector_t vel = body_get_velocity(body1);
-  //   vel.y = 0;
-  //   body_set_velocity(body1, vel);
-  //   vector_t new_centroid = {.x = body_get_centroid(body1).x,
-  //                            .y = body_get_centroid(body2).y -
-  //                                 PLATFORM_TILE_DIM / 2 - COW_HEIGHT / 2};
-  //   body_set_centroid(body1, new_centroid);
-  // }
 }
 
-// sends user back a couple blocks in x direction 
+// sends user back a couple blocks in x direction
 void reset_user(body_t *body1, body_t *body2) {
   vector_t center = body_get_centroid(body2);
   double reset_x = center.x - RESET_BACK;
@@ -283,65 +260,64 @@ void reset_user(body_t *body1, body_t *body2) {
 
 void reset_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
-  //reset_user(body1, body2);
+  // reset_user(body1, body2);
 }
 
 void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
-  //asset_remove_body(body1);
+  // asset_remove_body(body1);
 }
 
-// objects = obstacles 
+// objects = obstacles
 object_t objects[] = {
     {
-      .info = "spikes",
-      .color = (color_t){1, 0, 0},
-      .mass = 10,
-      .width = 100,
-      .height = 50,
-      .file_path = "assets/stake_object_sprite.png",
-      .handler = reset_user_handler,
-      .velocity = {0, 0},
+        .info = "spikes",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 100,
+        .height = 50,
+        .file_path = "assets/stake_object_sprite.png",
+        .handler = reset_user_handler,
+        .velocity = {0, 0},
     },
     {
-      .info = "stationary farmer",
-      .color = (color_t){1, 0, 0},
-      .mass = 10,
-      .width = 50,
-      .height = 100,
-      .file_path = "assets/farmer_stake_sprite_flipped.png",
-      .handler = reset_user_handler,
-      .velocity = {0, 0},
+        .info = "stationary farmer",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 50,
+        .height = 100,
+        .file_path = "assets/farmer_stake_sprite_flipped.png",
+        .handler = reset_user_handler,
+        .velocity = {0, 0},
     },
     {
-      .info = "shooting farmer",
-      .color = (color_t){1, 0, 0},
-      .mass = 10,
-      .width = 50,
-      .height = 100,
-      .file_path = "assets/farmer_shooting_sprite_flipped.png",
-      .handler = kills_user_handler,
-      .velocity = {0, 0},
+        .info = "shooting farmer",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 50,
+        .height = 100,
+        .file_path = "assets/farmer_shooting_sprite_flipped.png",
+        .handler = kills_user_handler,
+        .velocity = {0, 0},
     },
     {
-      .info = "grass",
-      .color = (color_t){1, 0, 0},
-      .mass = 10,
-      .width = 50,
-      .height = 50,
-      .file_path = "assets/health_grass_sprite.png",
-      .handler = kills_user_handler, // shoudl actually be health boost
-      .velocity = {0, 0},
+        .info = "grass",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 50,
+        .height = 50,
+        .file_path = "assets/health_grass_sprite.png",
+        .handler = kills_user_handler, // shoudl actually be health boost
+        .velocity = {0, 0},
     },
-    {
-      .info = "bullet",
-      .color = (color_t){1, 0, 0},
-      .mass = 10,
-      .width = 10,
-      .height = 10,
-      .file_path = "assets/bullet_sprite_flipped.png",
-      .handler = kills_user_handler,
-      .velocity = {-80, 0}}
+    {.info = "bullet",
+     .color = (color_t){1, 0, 0},
+     .mass = 10,
+     .width = 10,
+     .height = 10,
+     .file_path = "assets/bullet_sprite_flipped.png",
+     .handler = kills_user_handler,
+     .velocity = {-80, 0}}
 
 };
 
@@ -378,7 +354,7 @@ void display_clock(state_t *state) {
   free(clock);
 }
 
-// generates random tiles 
+// generates random tiles
 void generate_platform(state_t *state, double x, size_t index) {
   double x_coord = x;
   platform_t platform = PLATFORMS[index];
@@ -397,7 +373,7 @@ void generate_platform(state_t *state, double x, size_t index) {
   }
 }
 
-// generates random tiles and obstacles 
+// generates random tiles and obstacles
 void generate_scene(state_t *state) {
   double x = 0;
   for (size_t i = 0; i < PLATFORMS_PER_SCENE; i++) {
@@ -407,7 +383,7 @@ void generate_scene(state_t *state) {
   }
 }
 
-// generates random obstacles 
+// generates random obstacles
 void generate_objects(state_t *state, double probability) {
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
@@ -476,7 +452,8 @@ vector_t check_player_platform_collision(state_t *state) {
     body_t *body = scene_get_body(state->scene, i);
     vector_t body_cen = body_get_centroid(body);
     char *info = (char *)body_get_info(body);
-    if (strcmp(info, PLATFORM_TILE_INFO) == 0 || strcmp(info, PLATFORM_TOP_INFO) == 0) {
+    if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
+        strcmp(info, PLATFORM_TOP_INFO) == 0) {
       collision_info_t collision = find_collision(state->player, body);
       if (collision.collided) {
         vector_t axis;
@@ -496,15 +473,10 @@ vector_t check_player_platform_collision(state_t *state) {
         return axis;
       }
     }
-  }  
+  }
   return VEC_ZERO;
 }
 
-void reset_x_vel(body_t * body) {
-  vector_t old = body_get_velocity(body);
-  vector_t new = {.x = 0, .y = old.y};
-  body_set_velocity(body, new);
-}
 
 bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
@@ -518,16 +490,13 @@ bool emscripten_main(state_t *state) {
     vector_t axis = check_player_platform_collision(state);
     if (axis.x == 0 && axis.y == 0) {
       state->on_platform = false;
-    } else if ((axis.x == -1 && body_get_velocity(state->player).x > 0) || (axis.x == 1 && body_get_velocity(state->player).x < 0)) {
-      reset_x_vel(state->player);
-      
-    } 
+    } else if ((axis.x == -1 && body_get_velocity(state->player).x > 0) ||
+               (axis.x == 1 && body_get_velocity(state->player).x < 0)) {
+      body_reset_x_vel(state->player);
+    }
   }
 
-
-
   apply_gravity(state);
-
 
   /*
   // Shoot bullets if cow is near shooter enemies

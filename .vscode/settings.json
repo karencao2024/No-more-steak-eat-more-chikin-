@@ -1,6 +1,7 @@
 {
     "files.associations": {
         "math.h": "c",
-        "collision.h": "c"
+        "collision.h": "c",
+        "string.h": "c"
     }
 }

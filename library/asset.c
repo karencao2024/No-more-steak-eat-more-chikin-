@@ -137,3 +137,8 @@ void asset_render(asset_t *asset) {
 }
 
 void asset_destroy(asset_t *asset) { free(asset); }
+
+void asset_replace(body_t *body, const char *filepath) {
+  asset_remove_body(body);
+  asset_make_image_with_body(filepath, body);
+}
