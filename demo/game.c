@@ -45,8 +45,8 @@ const double SHOOTING_THRESHOLD = 100;
 const double RESET_BACK = 50;
 const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
 
-const color_t FONT_COLOR = (color_t) {1, 0, 0};
-const SDL_Color SDL_FONT_COLOR = (SDL_Color) {0, 0, 0};
+const color_t FONT_COLOR = (color_t){1, 0, 0};
+const SDL_Color SDL_FONT_COLOR = (SDL_Color){0, 0, 0};
 const size_t TEXT_SIZE = 16;
 const double TEXT_WIDTH = 200;
 const double TEXT_HEIGHT = 40;
@@ -282,13 +282,13 @@ void reset_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
 void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
   reset_user(body1, body2);
-  state_t *state = (state_t *) aux;
+  state_t *state = (state_t *)aux;
   state->hearts--;
 }
 
 void helps_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
-  state_t *state = (state_t *) aux;
+  state_t *state = (state_t *)aux;
   state->hearts++;
 }
 
@@ -563,19 +563,19 @@ bool emscripten_main(state_t *state) {
     farmer_shoot_bullet(state);
   }
 
-
   list_t *assets = asset_get_asset_list();
   for (size_t i = 0; i < list_size(assets); i++) {
     asset_render(list_get(assets, i));
   }
 
-  //rendering the clock on the screen (need to use sdl_render bc otherwise will add a lot of text assets and can't reset asset list because of other assets)
+  // rendering the clock on the screen (need to use sdl_render bc otherwise will
+  // add a lot of text assets and can't reset asset list because of other assets)
   char *clock = malloc(sizeof(char) * 32);
   sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
   sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect1);
   free(clock);
 
-  //just showing the heart count to check handlers are working
+  // just showing the heart count to check handlers are working
   char *hearts = malloc(sizeof(char) * 32);
   sprintf(hearts, "Hearts: %d", (int)(state->hearts));
   sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect2);
