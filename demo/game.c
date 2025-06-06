@@ -24,8 +24,8 @@ const double PLAYER_DEFAULT_SPEED = 150;
 const vector_t PLAYER_JUMP_IMPULSE = {.x = 0, .y = 10000};
 
 const color_t COW_COLOR = (color_t){1, 1, 1}; // white
-const double COW_WIDTH = 71;
-const double COW_HEIGHT = 43;
+const double COW_WIDTH = 40;
+const double COW_HEIGHT = 35;
 const double COW_MASS = 50;
 
 const color_t GROUND_COLOR = (color_t){0, 0, 0}; // black
@@ -35,7 +35,7 @@ const char *PLATFORM_TILE_INFO = "tile";
 const char *PLATFORM_TOP_INFO = "top";
 const color_t PLATFORM_COLOR = (color_t){1, 0, 0}; // red
 const double PLATFORM_MASS = 100000;
-const double PLATFORM_TILE_DIM = 50;
+const double PLATFORM_TILE_DIM = 30;
 const double PLATFORMS_PER_SCENE = 5;
 const double TILES_PER_PLATFORM = 4;
 
@@ -256,7 +256,7 @@ void reset_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
 
 void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
-  asset_remove_body(body1);
+  //asset_remove_body(body1);
 }
 
 object_t objects[] = {
