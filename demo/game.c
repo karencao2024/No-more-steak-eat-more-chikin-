@@ -378,7 +378,8 @@ void generate_objects(state_t *state) {
       if (index != NUM_OBJECTS) {
         object_t object = objects[index];
         vector_t center = body_get_centroid(body);
-        vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM/2 + object.height/2};
+        vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
+                                                object.height / 2};
         make_object(state, object_center, object);
       }
     }
