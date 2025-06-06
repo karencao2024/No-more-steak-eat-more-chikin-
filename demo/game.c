@@ -50,6 +50,7 @@ const color_t FONT_COLOR = (color_t){1, 0, 0};
 const size_t NUM_PLATFORMS = 4;
 
 const size_t NUM_OBJECTS = 5;
+const double OBSTACLE_PROBABILITY = 0.3;
 
 const char *BACKGROUND_PATH = "assets/background_game.png";
 const char *COW_RIGHT = "assets/cow_sprite.png";
@@ -374,8 +375,9 @@ void generate_objects(state_t *state) {
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
     if (strcmp(body_get_info(body), "top") == 0) {
-      size_t index = rand() % (NUM_OBJECTS + 1);
-      if (index != NUM_OBJECTS) {
+      double random = (double) rand() / RAND_MAX;
+      if (random < OBSTACLE_PROBABILITY) {
+        size_t index = rand() % (NUM_OBJECTS-1);
         object_t object = objects[index];
         vector_t center = body_get_centroid(body);
         vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
