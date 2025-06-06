@@ -192,6 +192,7 @@ void sdl_draw_body(body_t *body) {
   sdl_show();
   free(x_points);
   free(y_points);
+  free(points);
 }
 
 SDL_Rect sdl_get_body_bounding_box(body_t *body) {
