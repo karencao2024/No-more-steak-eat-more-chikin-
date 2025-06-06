@@ -49,6 +49,8 @@ const color_t FONT_COLOR = (color_t){1, 0, 0};
 
 const size_t NUM_PLATFORMS = 4;
 
+const size_t NUM_OBJECTS = 5;
+
 const char *BACKGROUND_PATH = "assets/background_game.png";
 const char *COW_RIGHT = "assets/cow_sprite.png";
 const char *COW_LEFT = "assets/cow_sprite_flipped.png";
@@ -56,7 +58,6 @@ const char *FONT_PATH = "assets/font.ttf";
 const char *PLATFORM_TILE_PATH = "assets/medium_platform_sprite.png";
 const char *PLATFORM_TOP_PATH = "assets/platform_grass_sprite.png";
 const char *COW_DUCK = "assets/cow_bent_sprite.png";
-
 
 struct state {
   body_t *player;
@@ -369,6 +370,21 @@ void generate_scene(state_t *state) {
   }
 }
 
+void generate_objects(state_t *state) {
+  for (size_t i = 0; i < scene_bodies(state->scene); i++) {
+    body_t *body = scene_get_body(state->scene, i);
+    if (strcmp(body_get_info(body), "top") == 0) {
+      size_t index = rand() % (NUM_OBJECTS + 1);
+      if (index != NUM_OBJECTS) {
+        object_t object = objects[index];
+        vector_t center = body_get_centroid(body);
+        vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM/2 + object.height/2};
+        make_object(state, object_center, object);
+      }
+    }
+  }
+}
+
 // * EMSCRIPTEN
 state_t *emscripten_init() {
   srand((unsigned)time(NULL)); // not sure if this code is allowed
@@ -399,9 +415,8 @@ state_t *emscripten_init() {
   }
 
   generate_scene(state);
+  generate_objects(state);
 
-  vector_t random = {.x = CENTER.x, .y = CENTER.y - 100};
-  make_object(state, random, objects[3]);
   // test spikes
   // vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
   // make_spikes(state, spike_center);
