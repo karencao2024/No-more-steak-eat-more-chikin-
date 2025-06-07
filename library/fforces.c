@@ -4,7 +4,7 @@
 
 void body_destructive_collision_handler(body_t *body1, body_t *body2, vector_t axis,
                                     void *aux, double force_const) {
-                                       asset_remove_body(body1);
+                                      
                                         body_remove(body1); 
                                         
                                         
