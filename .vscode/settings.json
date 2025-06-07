@@ -3,6 +3,7 @@
         "math.h": "c",
         "collision.h": "c",
         "string.h": "c",
-        "cmath": "c"
+        "cmath": "c",
+        "platform.h": "c"
     }
 }

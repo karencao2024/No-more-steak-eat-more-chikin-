@@ -91,6 +91,13 @@ void create_collision(scene_t *scene, body_t *body1, body_t *body2,
 void create_destructive_collision(scene_t *scene, body_t *body1, body_t *body2);
 
 /**
+ * Adds a force creator to a scene that destroys the first body when they collide on the axis passed through.
+ * If axis = the zero vec, then destroys on any axis 
+ */
+void create_body_destructive_collision(scene_t *scene, body_t *body1, body_t *body2);
+
+
+/**
  * Adds a force creator to a scene that applies impulses
  * to resolve collisions between two bodies in the scene.
  * This is represented as an on-collision callback
