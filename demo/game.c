@@ -39,11 +39,11 @@ const double PLATFORM_TILE_DIM = 30;
 const double PLATFORMS_PER_SCENE = 5;
 const double TILES_PER_PLATFORM = 4;
 
-const double SPAWN_TIME = 2;
+const double SPAWN_TIME = 1;
 const double SHOOTING_THRESHOLD = 100;
 
 const double RESET_BACK = 50;
-const vector_t START_POS = {500, MAX.y - COW_HEIGHT / 2};
+const vector_t START_POS = {MIN.x, MAX.y - COW_HEIGHT / 2};
 
 const color_t FONT_COLOR = (color_t){1, 0, 0};
 const SDL_Color SDL_FONT_COLOR = (SDL_Color){0, 0, 0};
@@ -279,9 +279,15 @@ void reset_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
   reset_user(body1, body2);
 }
 
-void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
+void kills_and_resets_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
   reset_user(body1, body2);
+  state_t *state = (state_t *)aux;
+  state->hearts--;
+}
+
+void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
+                        double force_const) {
   state_t *state = (state_t *)aux;
   state->hearts--;
 }
@@ -298,8 +304,8 @@ object_t objects[] = {
         .info = "spikes",
         .color = (color_t){1, 0, 0},
         .mass = 10,
-        .width = 100,
-        .height = 50,
+        .width = 30,
+        .height = 30,
         .file_path = "assets/stake_object_sprite.png",
         .handler = reset_user_handler,
         .velocity = {0, 0},
@@ -308,38 +314,38 @@ object_t objects[] = {
         .info = "stationary farmer",
         .color = (color_t){1, 0, 0},
         .mass = 10,
-        .width = 50,
-        .height = 100,
+        .width = 30,
+        .height = 50,
         .file_path = "assets/farmer_stake_sprite_flipped.png",
-        .handler = kills_user_handler,
+        .handler = kills_and_resets_user_handler,
         .velocity = {0, 0},
     },
     {
         .info = "shooting farmer left",
         .color = (color_t){1, 0, 0},
         .mass = 10,
-        .width = 50,
-        .height = 100,
+        .width = 30,
+        .height = 50,
         .file_path = "assets/farmer_shooting_sprite_flipped.png",
-        .handler = kills_user_handler,
+        .handler = kills_and_resets_user_handler,
         .velocity = {0, 0},
     },
     {
         .info = "shooting farmer right",
         .color = (color_t){1, 0, 0},
         .mass = 10,
-        .width = 50,
-        .height = 100,
+        .width = 30,
+        .height = 50,
         .file_path = "assets/farmer_shooting_sprite.png",
-        .handler = kills_user_handler,
+        .handler = kills_and_resets_user_handler,
         .velocity = {0, 0},
     },
     {
         .info = "grass",
         .color = (color_t){1, 0, 0},
         .mass = 10,
-        .width = 50,
-        .height = 50,
+        .width = 20,
+        .height = 20,
         .file_path = "assets/health_grass_sprite.png",
         .handler = helps_user_handler, // shoudl actually be health boost
         .velocity = {0, 0},
@@ -348,7 +354,7 @@ object_t objects[] = {
         .info = "bullet left",
         .color = (color_t){1, 0, 0},
         .mass = 10,
-        .width = 10,
+        .width = 15,
         .height = 10,
         .file_path = "assets/bullet_sprite_flipped.png",
         .handler = kills_user_handler,
@@ -358,7 +364,7 @@ object_t objects[] = {
         .info = "bullet right",
         .color = (color_t){1, 0, 0},
         .mass = 10,
-        .width = 10,
+        .width = 15,
         .height = 10,
         .file_path = "assets/bullet_sprite.png",
         .handler = kills_user_handler,
@@ -454,7 +460,7 @@ void generate_objects(state_t *state, double probability) {
     if (strcmp(body_get_info(body), "top") == 0) {
       double random = (double)rand() / RAND_MAX;
       if (random < probability) {
-        size_t index = rand() % (NUM_OBJECTS);
+        int index = rand() % (NUM_OBJECTS);
         object_t object = objects[index];
         vector_t center = body_get_centroid(body);
         vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
@@ -569,7 +575,8 @@ bool emscripten_main(state_t *state) {
   }
 
   // rendering the clock on the screen (need to use sdl_render bc otherwise will
-  // add a lot of text assets and can't reset asset list because of other assets)
+  // add a lot of text assets and can't reset asset list because of other
+  // assets)
   char *clock = malloc(sizeof(char) * 32);
   sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
   sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect1);
