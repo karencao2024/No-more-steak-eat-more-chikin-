@@ -585,7 +585,7 @@ bool emscripten_main(state_t *state) {
   // just showing the heart count to check handlers are working
   char *hearts = malloc(sizeof(char) * 32);
   sprintf(hearts, "Hearts: %d", (int)(state->hearts));
-  sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect2);
+  sdl_render_text(state->font, hearts, SDL_FONT_COLOR, state->rect2);
   free(hearts);
 
   sdl_show();
