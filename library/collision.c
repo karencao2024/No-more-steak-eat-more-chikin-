@@ -83,7 +83,7 @@ static collision_info_t compare_collision(list_t *shape1, list_t *shape2,
     double shape2_max = shape2_projs.x;
     double shape2_min = shape2_projs.y;
 
-    if (shape1_min > shape2_max || shape2_min > shape1_max) {
+    if (shape1_min >= shape2_max || shape2_min >= shape1_max) {
       list_free(edges1);
       collision_info_t info = {.collided = false, .axis = VEC_ZERO};
       return info;
@@ -91,10 +91,14 @@ static collision_info_t compare_collision(list_t *shape1, list_t *shape2,
 
     // calculate the overlap
     double overlap;
-    if (shape1_min > shape2_min) {
+    if (shape1_min >= shape2_min && shape1_max >= shape2_max) {
       overlap = fabs(shape2_max - shape1_min);
-    } else {
+    } else if (shape1_min <= shape2_min && shape1_max <= shape2_max) {
       overlap = fabs(shape1_max - shape2_min);
+    } else if (shape1_min <= shape2_min && shape1_max >= shape2_max) {
+      overlap = fabs(shape2_max - shape2_min);
+    } else {
+      overlap = fabs(shape1_max - shape1_min);
     }
     if (overlap < *min_overlap) {
       *min_overlap = overlap;
@@ -128,8 +132,18 @@ collision_info_t find_collision(body_t *body1, body_t *body2) {
     return collision2;
   }
 
+  vector_t one_to_two = vec_subtract(body_get_centroid(body2), body_get_centroid(body1));
+
   if (c1_overlap < c2_overlap) {
+    double dot = vec_dot(one_to_two, collision1.axis);
+    if (dot < 0) {
+      collision1.axis = vec_negate(collision1.axis);
+    }
     return collision1;
   }
+  double dot = vec_dot(one_to_two, collision2.axis);
+  if (dot < 0) {
+    collision2.axis = vec_negate(collision2.axis);
+  } 
   return collision2;
 }

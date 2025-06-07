@@ -229,9 +229,8 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
   state_t *state = (state_t *)aux;
   vector_t player_cent = body_get_centroid(body1);
   vector_t platform_cent = body_get_centroid(body2);
-  if (player_cent.y > platform_cent.y &&
-      fabs(player_cent.x - platform_cent.x) <=
-          PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2) {
+  printf("collision axis: %f, %f\n", axis.x, axis.y);
+  if (axis.y < 0) {
     body_reset_y_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
                              .y = body_get_centroid(body2).y +
@@ -240,23 +239,21 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
     state->on_platform = true;
     state->current_height = new_centroid.y;
     state->jump_count = 0;
-  } else if (player_cent.y < platform_cent.y &&
-             fabs(player_cent.x - platform_cent.x) <=
-                 PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2) {
+  } else if (axis.y > 0) {
     body_reset_y_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
                              .y = body_get_centroid(body2).y -
                                   (PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2)};
     body_set_centroid(body1, new_centroid);
 
-  } else if (player_cent.x < platform_cent.x) {
+  } else if (axis.x > 0) {
     body_reset_x_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body2).x -
                                   (PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2),
                              .y = body_get_centroid(body1).y};
     body_set_centroid(body1, new_centroid);
 
-  } else if (player_cent.x > platform_cent.x) {
+  } else if (axis.x < 0) {
     body_reset_x_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body2).x +
                                   PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
@@ -498,7 +495,7 @@ state_t *emscripten_init() {
 
   make_ground(state);
   generate_scene(state);
-  generate_objects(state, OBSTACLE_PROBABILITY);
+  //generate_objects(state, OBSTACLE_PROBABILITY);
 
   state->font = TTF_OpenFont(FONT_PATH, TEXT_SIZE);
   state->rect1 = sdl_get_rect(MIN.x, MIN.y, TEXT_WIDTH, TEXT_HEIGHT);
@@ -528,22 +525,25 @@ bool check_player_platform_collision(state_t *state) {
       if (collision.collided) {
         vector_t player_cen = body_get_centroid(player);
         vector_t body_cen = body_get_centroid(body);
-        if (player_cen.y > body_cen.y &&
-            fabs(player_cen.x - body_cen.x) <
-                PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2) {
+        if (collision.axis.y < 0) {
           out = true;
         }
-        // if (player_cen.x < body_cen.x && fabs(player_cen.y - body_cen.y) <
-        // PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2) {
-        //   if (body_get_velocity(state->player).x > 0) {
-        //     body_reset_x_vel(state->player);
-        //   }
-        // } else if (player_cen.x > body_cen.x && fabs(player_cen.y -
-        // body_cen.y) < PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2) {
-        //   if (body_get_velocity(state->player).x < 0) {
-        //     body_reset_x_vel(state->player);
-        //   }
-        // }
+         if (collision.axis.x > 0 && body_get_velocity(player).x > 0) {
+    body_reset_x_vel(player);
+    vector_t new_centroid = {.x = body_get_centroid(body).x -
+                                  (PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2),
+                             .y = body_get_centroid(player).y};
+    body_set_centroid(player, new_centroid);
+
+  } 
+  if (collision.axis.x < 0 && body_get_velocity(player).x < 0) {
+    body_reset_x_vel(player);
+    vector_t new_centroid = {.x = body_get_centroid(body).x +
+                                  PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
+                             .y = body_get_centroid(player).y};
+    body_set_centroid(player, new_centroid);
+  }
+
       }
     }
   }
