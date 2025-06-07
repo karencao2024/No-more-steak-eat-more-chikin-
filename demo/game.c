@@ -43,7 +43,7 @@ const double SPAWN_TIME = 1;
 const double SHOOTING_THRESHOLD = 100;
 
 const double RESET_BACK = 50;
-const vector_t START_POS = {CENTER.x, MAX.y - COW_HEIGHT / 2};
+const vector_t START_POS = {MAX.x - COW_WIDTH / 2, MAX.y / 2};
 
 const color_t FONT_COLOR = (color_t){1, 0, 0};
 const SDL_Color SDL_FONT_COLOR = (SDL_Color){0, 0, 0};
@@ -64,7 +64,7 @@ const double HEART_HEIGHT = 30;
 const double HEART_SPACING = 5;
 const double BAR_WIDTH = 100;
 const double BAR_HEIGHT = 35;
-const vector_t HEALTH_BAR_POSITION = {10, 10};
+const vector_t HEALTH_BAR_POSITION = {10, 420};
 const color_t COLOR_WHITE = {1.0, 1.0, 1.0, 1.0};
 
 const char *BACKGROUND_PATH = "assets/background_game.png";
@@ -809,7 +809,8 @@ state_t *emscripten_init() {
   state->hearts = 3;
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
-  body_t *background = shape_make_rectangle(MAX.x, MAX.y, 10, PLATFORM_COLOR, CENTER, "background");
+  body_t *background = shape_make_rectangle(MAX.x, MAX.y, 10, PLATFORM_COLOR,
+                                            CENTER, "background");
   asset_make_image_with_body(BACKGROUND_PATH, background);
 
   body_t *cow = shape_make_rectangle(COW_WIDTH, COW_HEIGHT, COW_MASS, COW_COLOR,
@@ -819,7 +820,7 @@ state_t *emscripten_init() {
   state->scene2 = generate_scene(state);
 
   scene_add_body(state->scene1, cow);
-  asset_make_image_with_body(COW_RIGHT, cow);
+  //asset_make_image_with_body(COW_RIGHT, cow);
   load_platform_assets(state->scene1);
   state->scene1_objects =
       generate_objects(state, state->scene1, OBSTACLE_PROBABILITY);
@@ -908,16 +909,18 @@ bool emscripten_main(state_t *state) {
   for (size_t i = 0; i < list_size(assets); i++) {
     asset_t *asset = list_get(assets, i);
     body_t *asset_body = asset_get_body(asset);
-    char *info = (char*) body_get_info(asset_body);
-    if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||
-        strcmp(info, "heart") == 0 ||
-        (strcmp(info, "game over") == 0 && state->current_state == GAME_OVER)) {
-      asset_render(asset);
+    if (body_is_removed(asset_body)) {
       continue;
     }
+    char *info = (char *)body_get_info(asset_body);
     bool in_scene = false;
     for (size_t j = 0; j < scene_bodies(state->scene); j++) {
-      if (scene_get_body(state->scene, j) == asset_body) {
+      if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||
+        strcmp(info, "heart") == 0 ||
+        (strcmp(info, "game over") == 0 && state->current_state == GAME_OVER)) {
+        in_scene = true;
+      }
+      else if (scene_get_body(state->scene, j) == asset_body) {
         in_scene = true;
         break;
       }
@@ -927,13 +930,12 @@ bool emscripten_main(state_t *state) {
     }
   }
 
-
   // rendering the clock on the screen (need to use sdl_render bc otherwise will
   // add a lot of text assets and can't reset asset list because of other
   // assets)
-  // char clock[32];
-  // sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
-  // sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect1);
+  char clock[32];
+  sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
+  sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect1);
 
   // health bar
   render_health_bar(state);
