@@ -59,6 +59,14 @@ const size_t BULLET_LEFT_INDEX = 5;
 const size_t BULLET_RIGHT_INDEX = 6;
 const vector_t BULLET_VEL = (vector_t){80, 0};
 
+const double HEART_WIDTH = 30;
+const double HEART_HEIGHT = 30;
+const double HEART_SPACING = 5;
+const double BAR_WIDTH = 100;
+const double BAR_HEIGHT = 35;
+const vector_t HEALTH_BAR_POSITION = {10, 10};
+const color_t COLOR_WHITE = {1.0, 1.0, 1.0, 1.0};
+
 const char *BACKGROUND_PATH = "assets/background_game.png";
 const char *COW_RIGHT = "assets/cow_sprite.png";
 const char *COW_LEFT = "assets/cow_sprite_flipped.png";
@@ -66,6 +74,15 @@ const char *FONT_PATH = "assets/Roboto-Regular.ttf";
 const char *PLATFORM_TILE_PATH = "assets/medium_platform_sprite.png";
 const char *PLATFORM_TOP_PATH = "assets/platform_grass_sprite.png";
 const char *COW_DUCK = "assets/cow_bent_sprite.png";
+const char *HEARTS_PATH = "assets/full_heart_sprite.png";
+const char *EMPTY_HEARTS_PATH = "assets/empty_heart_sprite.png";
+const char *BAR_HEARTS_PATH = "assets/health_bar_sprite.png";
+const char *GAME_OVER_BACKGROUND_PATH = "assets/game_over_piskel.png";
+
+typedef enum game_state{
+  PLAYING,
+  GAME_OVER
+} game_state_t;
 
 struct state {
   body_t *player;
@@ -97,6 +114,16 @@ struct state {
   TTF_Font *font;
   SDL_Rect *rect1;
   SDL_Rect *rect2;
+
+  SDL_Rect *health_bar_rect;
+  SDL_Rect *heart_rects[3];
+  size_t max_hearts;
+
+  game_state_t current_state;
+  SDL_Rect *game_over_rect;
+
+  body_t *heart_bodies[3];
+  body_t *game_over_body;
 };
 
 typedef struct object {
@@ -176,6 +203,85 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
                              .y = body_get_centroid(body1).y};
     body_set_centroid(body1, new_centroid);
   }
+}
+
+//restarts game
+void restart_game(state_t *state){
+  state->hearts = 3;
+  state->current_state = PLAYING;
+  state->time_since_init = 0;
+  state->on_platform = false;
+  state->jump_count = 0;
+  state->up_pressed = false;
+  state->is_dashing = false;
+  state->is_ducking = false;
+  state->dash_points = 0;
+  state->dash_timer = 0;
+
+  body_set_centroid(state->player, START_POS);
+  body_set_velocity(state->player, (vector_t){0, 0});
+  //need to change this so that it can clear and regenerate new random scenes
+  state->scene = state->scene1;
+}
+
+//initialize health bar
+void init_health_bar(state_t *state){
+  state->max_hearts = 3;
+  state->current_state = PLAYING;
+  size_t bar_w = BAR_WIDTH;
+  size_t bar_h = BAR_HEIGHT;
+  vector_t bar_center = (vector_t){HEALTH_BAR_POSITION.x + bar_w / 2.0, HEALTH_BAR_POSITION.y + bar_h / 2.0};
+  body_t *bar_body = shape_make_rectangle(bar_w, bar_h, INFINITY, COLOR_WHITE, bar_center, "health bar");
+  asset_make_image_with_body(BAR_HEARTS_PATH, bar_body);
+
+  for(size_t i = 0; i < state->max_hearts; i++){
+    size_t heart_w = HEART_WIDTH;
+    size_t heart_h = HEART_HEIGHT;
+    double x = HEALTH_BAR_POSITION.x + 5 + i * (heart_w + HEART_SPACING);
+    double y = HEALTH_BAR_POSITION.y + 2;
+    vector_t heart_center = (vector_t){x + heart_w / 2.0, y + heart_h / 2.0};
+    body_t *heart_body = shape_make_rectangle(heart_w, heart_h, INFINITY, COLOR_WHITE, heart_center, "heart");
+    state->heart_bodies[i] = heart_body;
+    asset_make_image_with_body(HEARTS_PATH, heart_body);
+  }
+
+  //game over body
+  vector_t game_over_center = vec_multiply(0.5, vec_add(MIN, MAX));
+  size_t game_over_w = MAX.x - MIN.x;
+  size_t game_over_h = MAX.y - MIN.y;
+  state->game_over_body = shape_make_rectangle(game_over_w, game_over_h, INFINITY, COLOR_WHITE, game_over_center, "game over");
+}
+
+//render health bar
+void render_health_bar(state_t *state){
+  for (size_t i = 0; i < state->max_hearts; i++){
+    const char *path;
+    if (i < state->hearts){
+      path = HEARTS_PATH;
+    }
+    else{
+      path = EMPTY_HEARTS_PATH;
+    }
+    asset_make_image_with_body(path, state->heart_bodies[i]);
+  }
+}
+
+//render game over screen
+void render_game_over(state_t *state){
+  asset_make_image_with_body(GAME_OVER_BACKGROUND_PATH, state->game_over_body);
+
+  char final_time[64];
+  sprintf(final_time, "Final Time: %d seconds", (int)(state->time_since_init));
+
+  SDL_Rect *time_rect = sdl_get_rect(CENTER.x - 100, CENTER.y - 50, 200, 40);
+  sdl_render_text(state->font, final_time, SDL_FONT_COLOR, time_rect);
+
+  char game_over_msg[] = "Press R to Restart or Q to Quit";
+  SDL_Rect *msg_rect = sdl_get_rect(CENTER.x - 200, CENTER.y, 400, 40);
+  sdl_render_text(state->font, game_over_msg, SDL_FONT_COLOR, msg_rect);
+
+  free(time_rect);
+  free(msg_rect);
 }
 
 void make_platform_tile(state_t *state, scene_t *scene, vector_t upper_left,
@@ -326,6 +432,7 @@ object_t objects[] = {
     }
 
 };
+
 // sends user back a couple blocks in x direction
 void reset_user(body_t *body1, body_t *body2) {
   vector_t center = body_get_centroid(body2);
@@ -347,19 +454,32 @@ void kills_and_resets_user_handler(body_t *body1, body_t *body2, vector_t axis,
                                    void *aux, double force_const) {
   reset_user(body1, body2);
   state_t *state = (state_t *)aux;
-  state->hearts--;
+  if (state->hearts > 0){
+    state->hearts--;
+    if(state->hearts == 0){
+      state->current_state = GAME_OVER;
+    }
+  }
 }
 
 void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
   state_t *state = (state_t *)aux;
-  state->hearts--;
+  if (state->hearts > 0){
+    state->hearts--;
+    if(state->hearts == 0){
+      state->current_state = GAME_OVER;
+    }
+  }
 }
 
 void helps_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
   state_t *state = (state_t *)aux;
-  state->hearts++;
+  if (state->hearts < state->max_hearts){
+    state->hearts++;
+  }
+  body_remove(body2);
 }
 
 // body1 is the player
@@ -449,16 +569,26 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
   body_set_velocity(body, object.velocity);
   scene_add_body(scene, body);
   switch (obj_idx) {
-  case (SHOOTING_FARMER_RIGHT): {
-    create_collision(scene, state->player, body,
-                     shooting_farmer_collision_handler, state, 0, NULL);
-    break;
-  }
-  default: {
-    create_collision(scene, state->player, body, nothing_handler, state, 0,
-                     NULL);
-    break;
-  }
+    case SPIKES:
+      create_collision(scene, state->player, body, kills_and_resets_user_handler, state, 0, NULL);
+      break;
+    case STATIONARY_FARMER:
+      create_collision(scene, state->player, body, kills_and_resets_user_handler, state, 0, NULL);
+      break;
+    case SHOOTING_FARMER_LEFT:
+    case SHOOTING_FARMER_RIGHT:
+      create_collision(scene, state->player, body, shooting_farmer_collision_handler, state, 0, NULL);
+      break;
+    case GRASS:
+      create_collision(scene, state->player, body, helps_user_handler, state, 0, NULL);
+      break;
+    case BULLET_LEFT:
+    case BULLET_RIGHT:
+      create_collision(scene, state->player, body, kills_user_handler, state, 0, NULL);
+      break;
+    default:
+      create_collision(scene, state->player, body, nothing_handler, state, 0, NULL);
+      break;
   }
   // SPIKES,
   // STATIONARY_FARMER,
@@ -575,6 +705,22 @@ list_t *generate_objects(state_t *state, scene_t *scene, double probability) {
 
 //** KEY HANDLING */
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
+  // game over keys
+  if (state->current_state == GAME_OVER){
+    if (type == KEY_PRESSED){
+      switch (key){
+        case 'r':
+        case 'R':
+          restart_game(state);
+          break;
+        case 'q':
+        case 'Q':
+          exit(0);
+          break;
+      }
+    }
+    return;
+  }
   body_t *player = state->player;
   vector_t vel = body_get_velocity(player);
   if (state->immobile_timer > 0) {
@@ -685,7 +831,7 @@ state_t *emscripten_init() {
   state->font = TTF_OpenFont(FONT_PATH, TEXT_SIZE);
   state->rect1 = sdl_get_rect(MIN.x, MIN.y, TEXT_WIDTH, TEXT_HEIGHT);
   state->rect2 = sdl_get_rect(MIN.x, MIN.y + TEXT_HEIGHT, 100, TEXT_HEIGHT);
-
+  init_health_bar(state);
   // test spikes
   // vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
   // make_spikes(state, spike_center);
@@ -713,9 +859,16 @@ void apply_gravity(state_t *state) {
 
 bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
-  state->time_since_init += dt;
 
   sdl_clear();
+  //handles game over state
+  if (state->current_state == GAME_OVER){
+    render_game_over(state);
+    sdl_show();
+    return false;
+  }
+
+  state->time_since_init += dt;
 
   // check if cow fell off platform
   if (state->on_platform == true) {
@@ -741,25 +894,37 @@ bool emscripten_main(state_t *state) {
   for (size_t i = 0; i < list_size(assets); i++) {
     asset_t *asset = list_get(assets, i);
     body_t *asset_body = asset_get_body(asset);
+    void *info = body_get_info(asset_body);
+
+    if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||strcmp(info, "heart") == 0 ||(strcmp(info, "game over") == 0 && state->current_state == GAME_OVER)){
+      asset_render(asset);
+      continue;
+    }
+    bool in_scene = false;
     for (size_t j = 0; j < scene_bodies(state->scene); j++) {
       if (scene_get_body(state->scene, j) == asset_body) {
-        asset_render(list_get(assets, i));
+        in_scene = true;
         break;
       }
     }
+    if (in_scene){
+      asset_render(asset);
+    }
+  }
+
+  if (state->current_state == GAME_OVER){
+    render_game_over(state);
   }
 
   // rendering the clock on the screen (need to use sdl_render bc otherwise will
   // add a lot of text assets and can't reset asset list because of other
   // assets)
-  char clock[32];
-  sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
-  sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect1);
+  // char clock[32];
+  // sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
+  // sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect1);
 
-  // just showing the heart count to check handlers are working
-  char hearts[32];
-  sprintf(hearts, "Hearts: %d", (int)(state->hearts));
-  sdl_render_text(state->font, hearts, SDL_FONT_COLOR, state->rect2);
+  // health bar
+  render_health_bar(state);
 
   sdl_show();
   scene_tick(state->scene, dt);
@@ -768,6 +933,17 @@ bool emscripten_main(state_t *state) {
 }
 
 void emscripten_free(state_t *state) {
+  if (state->health_bar_rect){
+    free(state->health_bar_rect);
+  }
+  for (size_t i = 0; i < state->max_hearts; i++){
+    if (state->heart_rects[i]){
+      free(state->heart_rects[i]);
+    }
+  }
+  if (state->game_over_rect){
+    free(state->game_over_rect);
+  }
   list_free(asset_get_asset_list());
   scene_free(state->scene);
   asset_cache_destroy();
