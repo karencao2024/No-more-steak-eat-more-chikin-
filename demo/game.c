@@ -809,7 +809,8 @@ state_t *emscripten_init() {
   state->hearts = 3;
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
-  asset_make_image(BACKGROUND_PATH, window);
+  body_t *background = shape_make_rectangle(MAX.x, MAX.y, 10, PLATFORM_COLOR, CENTER, "background");
+  asset_make_image_with_body(BACKGROUND_PATH, background);
 
   body_t *cow = shape_make_rectangle(COW_WIDTH, COW_HEIGHT, COW_MASS, COW_COLOR,
                                      START_POS, (void *)PLAYER_INFO);
@@ -897,12 +898,17 @@ bool emscripten_main(state_t *state) {
                       (vector_t){MIN.x, body_get_centroid(state->player).y});
   }
 
+  render_health_bar(state);
+  init_health_bar(state);
+  if (state->current_state == GAME_OVER) {
+    render_game_over(state);
+  }
+
   list_t *assets = asset_get_asset_list();
   for (size_t i = 0; i < list_size(assets); i++) {
     asset_t *asset = list_get(assets, i);
     body_t *asset_body = asset_get_body(asset);
-    void *info = body_get_info(asset_body);
-
+    char *info = (char*) body_get_info(asset_body);
     if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||
         strcmp(info, "heart") == 0 ||
         (strcmp(info, "game over") == 0 && state->current_state == GAME_OVER)) {
@@ -921,9 +927,6 @@ bool emscripten_main(state_t *state) {
     }
   }
 
-  if (state->current_state == GAME_OVER) {
-    render_game_over(state);
-  }
 
   // rendering the clock on the screen (need to use sdl_render bc otherwise will
   // add a lot of text assets and can't reset asset list because of other
