@@ -83,7 +83,7 @@ static collision_info_t compare_collision(list_t *shape1, list_t *shape2,
     double shape2_max = shape2_projs.x;
     double shape2_min = shape2_projs.y;
 
-    if (shape1_min >= shape2_max || shape2_min >= shape1_max) {
+    if (shape1_min > shape2_max || shape2_min > shape1_max) {
       list_free(edges1);
       collision_info_t info = {.collided = false, .axis = VEC_ZERO};
       return info;
