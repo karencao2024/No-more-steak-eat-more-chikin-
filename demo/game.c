@@ -43,7 +43,7 @@ const double SPAWN_TIME = 1;
 const double SHOOTING_THRESHOLD = 100;
 
 const double RESET_BACK = 50;
-const vector_t START_POS = {MIN.x, MAX.y - COW_HEIGHT / 2};
+const vector_t START_POS = {CENTER.x, MAX.y - COW_HEIGHT / 2};
 
 const color_t FONT_COLOR = (color_t){1, 0, 0};
 const SDL_Color SDL_FONT_COLOR = (SDL_Color){0, 0, 0};
@@ -279,8 +279,8 @@ void reset_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
   reset_user(body1, body2);
 }
 
-void kills_and_resets_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
-                        double force_const) {
+void kills_and_resets_user_handler(body_t *body1, body_t *body2, vector_t axis,
+                                   void *aux, double force_const) {
   reset_user(body1, body2);
   state_t *state = (state_t *)aux;
   state->hearts--;
