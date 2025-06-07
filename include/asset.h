@@ -85,10 +85,9 @@ void asset_destroy(asset_t *asset);
  */
 void asset_replace(body_t *body, const char *filepath);
 
-/** 
+/**
  * Returns the body associated with an image asset
-*/
+ */
 body_t *asset_get_body(asset_t *asset);
-
 
 #endif // #ifndef __ASSET_H__
