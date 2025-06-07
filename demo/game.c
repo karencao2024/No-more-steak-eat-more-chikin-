@@ -43,7 +43,7 @@ const double SPAWN_TIME = 1;
 const double SHOOTING_THRESHOLD = 100;
 
 const double RESET_BACK = 50;
-const vector_t START_POS = {MAX.x - COW_WIDTH / 2, MAX.y / 2};
+const vector_t START_POS = {CENTER.x, MAX.y - COW_HEIGHT / 2};
 
 const color_t FONT_COLOR = (color_t){1, 0, 0};
 const SDL_Color SDL_FONT_COLOR = (SDL_Color){0, 0, 0};
@@ -79,10 +79,7 @@ const char *EMPTY_HEARTS_PATH = "assets/empty_heart_sprite.png";
 const char *BAR_HEARTS_PATH = "assets/health_bar_sprite.png";
 const char *GAME_OVER_BACKGROUND_PATH = "assets/game_over_piskel.png";
 
-typedef enum game_state{
-  PLAYING,
-  GAME_OVER
-} game_state_t;
+typedef enum game_state { PLAYING, GAME_OVER } game_state_t;
 
 struct state {
   body_t *player;
@@ -205,8 +202,8 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
   }
 }
 
-//restarts game
-void restart_game(state_t *state){
+// restarts game
+void restart_game(state_t *state) {
   state->hearts = 3;
   state->current_state = PLAYING;
   state->time_since_init = 0;
@@ -220,54 +217,58 @@ void restart_game(state_t *state){
 
   body_set_centroid(state->player, START_POS);
   body_set_velocity(state->player, (vector_t){0, 0});
-  //need to change this so that it can clear and regenerate new random scenes
+  // need to change this so that it can clear and regenerate new random scenes
   state->scene = state->scene1;
 }
 
-//initialize health bar
-void init_health_bar(state_t *state){
+// initialize health bar
+void init_health_bar(state_t *state) {
   state->max_hearts = 3;
   state->current_state = PLAYING;
   size_t bar_w = BAR_WIDTH;
   size_t bar_h = BAR_HEIGHT;
-  vector_t bar_center = (vector_t){HEALTH_BAR_POSITION.x + bar_w / 2.0, HEALTH_BAR_POSITION.y + bar_h / 2.0};
-  body_t *bar_body = shape_make_rectangle(bar_w, bar_h, INFINITY, COLOR_WHITE, bar_center, "health bar");
+  vector_t bar_center = (vector_t){HEALTH_BAR_POSITION.x + bar_w / 2.0,
+                                   HEALTH_BAR_POSITION.y + bar_h / 2.0};
+  body_t *bar_body = shape_make_rectangle(bar_w, bar_h, INFINITY, COLOR_WHITE,
+                                          bar_center, "health bar");
   asset_make_image_with_body(BAR_HEARTS_PATH, bar_body);
 
-  for(size_t i = 0; i < state->max_hearts; i++){
+  for (size_t i = 0; i < state->max_hearts; i++) {
     size_t heart_w = HEART_WIDTH;
     size_t heart_h = HEART_HEIGHT;
     double x = HEALTH_BAR_POSITION.x + 5 + i * (heart_w + HEART_SPACING);
     double y = HEALTH_BAR_POSITION.y + 2;
     vector_t heart_center = (vector_t){x + heart_w / 2.0, y + heart_h / 2.0};
-    body_t *heart_body = shape_make_rectangle(heart_w, heart_h, INFINITY, COLOR_WHITE, heart_center, "heart");
+    body_t *heart_body = shape_make_rectangle(
+        heart_w, heart_h, INFINITY, COLOR_WHITE, heart_center, "heart");
     state->heart_bodies[i] = heart_body;
     asset_make_image_with_body(HEARTS_PATH, heart_body);
   }
 
-  //game over body
+  // game over body
   vector_t game_over_center = vec_multiply(0.5, vec_add(MIN, MAX));
   size_t game_over_w = MAX.x - MIN.x;
   size_t game_over_h = MAX.y - MIN.y;
-  state->game_over_body = shape_make_rectangle(game_over_w, game_over_h, INFINITY, COLOR_WHITE, game_over_center, "game over");
+  state->game_over_body =
+      shape_make_rectangle(game_over_w, game_over_h, INFINITY, COLOR_WHITE,
+                           game_over_center, "game over");
 }
 
-//render health bar
-void render_health_bar(state_t *state){
-  for (size_t i = 0; i < state->max_hearts; i++){
+// render health bar
+void render_health_bar(state_t *state) {
+  for (size_t i = 0; i < state->max_hearts; i++) {
     const char *path;
-    if (i < state->hearts){
+    if (i < state->hearts) {
       path = HEARTS_PATH;
-    }
-    else{
+    } else {
       path = EMPTY_HEARTS_PATH;
     }
     asset_make_image_with_body(path, state->heart_bodies[i]);
   }
 }
 
-//render game over screen
-void render_game_over(state_t *state){
+// render game over screen
+void render_game_over(state_t *state) {
   asset_make_image_with_body(GAME_OVER_BACKGROUND_PATH, state->game_over_body);
 
   char final_time[64];
@@ -309,9 +310,6 @@ void make_ground(state_t *state, scene_t *scene) {
 void handle_platform_collisions(body_t *player, scene_t *scene) {
   for (size_t i = 1; i < scene_bodies(scene); i++) {
     body_t *body = scene_get_body(scene, i);
-    if (body_is_removed(body)) {
-      continue;
-    }
     char *info = (char *)body_get_info(body);
     if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
         strcmp(info, PLATFORM_TOP_INFO) == 0) {
@@ -339,9 +337,6 @@ void handle_platform_collisions(body_t *player, scene_t *scene) {
 bool check_on_platform(body_t *player, scene_t *scene) {
   for (size_t i = 1; i < scene_bodies(scene); i++) {
     body_t *body = scene_get_body(scene, i);
-    if (body_is_removed(body)) {
-      continue;
-    }
     char *info = (char *)body_get_info(body);
     if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
         strcmp(info, PLATFORM_TOP_INFO) == 0) {
@@ -460,9 +455,9 @@ void kills_and_resets_user_handler(body_t *body1, body_t *body2, vector_t axis,
                                    void *aux, double force_const) {
   reset_user(body1, body2);
   state_t *state = (state_t *)aux;
-  if (state->hearts > 0){
+  if (state->hearts > 0) {
     state->hearts--;
-    if(state->hearts == 0){
+    if (state->hearts == 0) {
       state->current_state = GAME_OVER;
     }
   }
@@ -471,9 +466,9 @@ void kills_and_resets_user_handler(body_t *body1, body_t *body2, vector_t axis,
 void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
   state_t *state = (state_t *)aux;
-  if (state->hearts > 0){
+  if (state->hearts > 0) {
     state->hearts--;
-    if(state->hearts == 0){
+    if (state->hearts == 0) {
       state->current_state = GAME_OVER;
     }
   }
@@ -482,7 +477,7 @@ void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
 void helps_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
   state_t *state = (state_t *)aux;
-  if (state->hearts < state->max_hearts){
+  if (state->hearts < state->max_hearts) {
     state->hearts++;
   }
   body_remove(body2);
@@ -492,7 +487,6 @@ void helps_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
 void shooting_farmer_collision_handler(body_t *body1, body_t *body2,
                                        vector_t axis, void *aux,
                                        double force_const) {
-  
   state_t *state = (state_t *)aux;
   object_t object;
   char *info = body_get_info(body2);
@@ -504,17 +498,46 @@ void shooting_farmer_collision_handler(body_t *body1, body_t *body2,
 
   if (axis.y < 0) {
     body_reset_y_vel(body1);
-    body_add_impulse(body1, PLAYER_JUMP_IMPULSE);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
                              .y = body_get_centroid(body2).y +
                                   PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
     body_set_centroid(body1, new_centroid); // ! maybe take out these functions
-    state->on_platform = false;
+    state->on_platform = true;
     state->current_height = new_centroid.y;
     state->jump_count = 0;
+    // // remove body2 and replace with squashed body
+    // body_t *body = body2;
+    // vector_t body2_cent = body_get_centroid(body2);
+    // vector_t new_body2_cent = {.x = body2_cent.x, .y = body2_cent.y -
+    // object.height / 2 + object.height / 10}; // magic number 10
+    // //body_remove(body2); // destroys in scene ticK?
+    // body_free(body);
+    // *body2 = *(shape_make_rectangle(object.width, object.height / 5,
+    // object.mass, object.color, new_body2_cent, object.info));
 
-    body_remove(body2);
+    // body_reset_y_vel(body1);
+    // body_add_impulse(body1, PLAYER_JUMP_IMPULSE);
+    // vector_t new_body1_centroid = {.x = body_get_centroid(body1).x,
+    //                          .y = body_get_centroid(body2).y +
+    //                               object.height / 10 + COW_HEIGHT / 2}; //
+    //                               !magic number 10
+    // body_set_centroid(body1, new_body1_centroid); // ! maybe take out these
+    // functions
 
+    // vector_t centroid = body_get_centroid(body2);
+    // asset_remove_body(body2);
+    // body_remove(body2);
+    // vector_t new_body2_centroid = {.x = centroid.x, .y = centroid.y -
+    // object.height / 2 + object.height / 10}; body_t *squashed =
+    // shape_make_rectangle(object.width, object.height / 5, object.mass,
+    // object.color, new_body2_centroid, NULL); scene_add_body(state->scene,
+    // squashed); asset_make_image_with_body(object.file_path, squashed);
+    // vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL};
+    // body_set_velocity(squashed, gravity);
+    // state->jump_count = 0;
+    // state->on_platform = true;
+    // state->current_height = new_centroid.y;
+    // state->jump_count = 0;
   } else if (axis.y > 0) {
     body_reset_y_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
@@ -547,12 +570,29 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
   body_set_velocity(body, object.velocity);
   scene_add_body(scene, body);
   switch (obj_idx) {
-  case (SHOOTING_FARMER_RIGHT): {
+  case SPIKES:
+    create_collision(scene, state->player, body, kills_and_resets_user_handler,
+                     state, 0, NULL);
+    break;
+  case STATIONARY_FARMER:
+    create_collision(scene, state->player, body, kills_and_resets_user_handler,
+                     state, 0, NULL);
+    break;
+  case SHOOTING_FARMER_LEFT:
+  case SHOOTING_FARMER_RIGHT:
     create_collision(scene, state->player, body,
                      shooting_farmer_collision_handler, state, 0, NULL);
     break;
-  }
-  default: {
+  case GRASS:
+    create_collision(scene, state->player, body, helps_user_handler, state, 0,
+                     NULL);
+    break;
+  case BULLET_LEFT:
+  case BULLET_RIGHT:
+    create_collision(scene, state->player, body, kills_user_handler, state, 0,
+                     NULL);
+    break;
+  default:
     create_collision(scene, state->player, body, nothing_handler, state, 0,
                      NULL);
     break;
@@ -575,39 +615,30 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
 void farmer_shoot_bullet(state_t *state) {
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
-    if (body_is_removed(body)) {
-      continue;
-    }
     vector_t center = body_get_centroid(body);
     double distance = center.x - body_get_centroid(state->player).x;
     if (distance < SHOOTING_THRESHOLD && distance >= 0 &&
         strcmp(body_get_info(body), "shooting farmer left") == 0) {
-      body_t *bullet = make_object(state, state->scene, center, BULLET_LEFT);
+      make_object(state, state->scene, center, BULLET_LEFT);
       // add collision between bullets and platforms
       for (size_t i = 0; i < scene_bodies(state->scene); i++) {
         body_t *body2 = scene_get_body(state->scene, i);
-        if (body_is_removed(body2)) {
-          continue;
-        }
         char *info = (char *)body_get_info(body2);
         if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
             strcmp(info, PLATFORM_TOP_INFO) == 0) {
-          create_body_destructive_collision(state->scene, bullet, body2);
+          // create_body_destructive_collision(state->scene, bullet, body2);
         }
       }
 
     } else if (distance > -SHOOTING_THRESHOLD && distance <= 0 &&
                strcmp(body_get_info(body), "shooting farmer right") == 0) {
-      body_t *bullet = make_object(state, state->scene, center, BULLET_RIGHT);
+      make_object(state, state->scene, center, BULLET_RIGHT);
       for (size_t i = 0; i < scene_bodies(state->scene); i++) {
         body_t *body2 = scene_get_body(state->scene, i);
-        if (body_is_removed(body2)) {
-          continue;
-        }
         char *info = (char *)body_get_info(body2);
         if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
             strcmp(info, PLATFORM_TOP_INFO) == 0) {
-          create_body_destructive_collision(state->scene, bullet, body2);
+          // create_body_destructive_collision(state->scene, bullet, body2);
         }
       }
     }
@@ -651,9 +682,6 @@ scene_t *generate_scene(state_t *state) {
 void load_platform_assets(scene_t *scene) {
   for (size_t i = 0; i < scene_bodies(scene); i++) {
     body_t *body = scene_get_body(scene, i);
-    if (body_is_removed(body)) {
-      continue;
-    }
     if (strcmp(body_get_info(body), "top") == 0) {
       asset_make_image_with_body(PLATFORM_TOP_PATH, body);
     } else if (strcmp(body_get_info(body), "tile") == 0) {
@@ -667,9 +695,6 @@ list_t *generate_objects(state_t *state, scene_t *scene, double probability) {
   list_t *game_objects = list_init(10, NULL);
   for (size_t i = 0; i < scene_bodies(scene); i++) {
     body_t *body = scene_get_body(scene, i);
-    if (body_is_removed(body)) {
-      continue;
-    }
     if (strcmp(body_get_info(body), "top") == 0) {
       double random = (double)rand() / RAND_MAX;
       if (random < probability) {
@@ -688,17 +713,17 @@ list_t *generate_objects(state_t *state, scene_t *scene, double probability) {
 //** KEY HANDLING */
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   // game over keys
-  if (state->current_state == GAME_OVER){
-    if (type == KEY_PRESSED){
-      switch (key){
-        case 'r':
-        case 'R':
-          restart_game(state);
-          break;
-        case 'q':
-        case 'Q':
-          exit(0);
-          break;
+  if (state->current_state == GAME_OVER) {
+    if (type == KEY_PRESSED) {
+      switch (key) {
+      case 'r':
+      case 'R':
+        restart_game(state);
+        break;
+      case 'q':
+      case 'Q':
+        exit(0);
+        break;
       }
     }
     return;
@@ -782,8 +807,6 @@ state_t *emscripten_init() {
   state->up_pressed = false;
   state->jump_count = 0;
   state->hearts = 3;
-  state->current_height = START_POS.y;
-  
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
   asset_make_image(BACKGROUND_PATH, window);
@@ -793,7 +816,6 @@ state_t *emscripten_init() {
   state->player = cow;
   state->scene1 = generate_scene(state);
   state->scene2 = generate_scene(state);
-  
 
   scene_add_body(state->scene1, cow);
   asset_make_image_with_body(COW_RIGHT, cow);
@@ -846,8 +868,8 @@ bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
 
   sdl_clear();
-  //handles game over state
-  if (state->current_state == GAME_OVER){
+  // handles game over state
+  if (state->current_state == GAME_OVER) {
     render_game_over(state);
     sdl_show();
     return false;
@@ -868,19 +890,12 @@ bool emscripten_main(state_t *state) {
     farmer_shoot_bullet(state);
   }
 
-  if (body_get_centroid(state->player).x + COW_WIDTH / 2 > MAX.x) {
+  if (body_get_centroid(state->player).x > MAX.x) {
     state->scene = state->scene2;
     scene_add_body(state->scene, state->player);
     body_set_centroid(state->player,
                       (vector_t){MIN.x, body_get_centroid(state->player).y});
   }
-  // if (body_get_centroid(state->player).x - COW_WIDTH / 2 - PLATFORM_TILE_DIM < MIN.x) {
-  //   body_set_centroid(state->player,
-  //                     (vector_t){COW_WIDTH / 2, body_get_centroid(state->player).y});
-  //   body_reset_x_vel(state->player);
-  //   body_reset_y_vel(state->player);
-  //   state->on_platform = true;
-  // }
 
   list_t *assets = asset_get_asset_list();
   for (size_t i = 0; i < list_size(assets); i++) {
@@ -888,23 +903,25 @@ bool emscripten_main(state_t *state) {
     body_t *asset_body = asset_get_body(asset);
     void *info = body_get_info(asset_body);
 
-    if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||strcmp(info, "heart") == 0 ||(strcmp(info, "game over") == 0 && state->current_state == GAME_OVER)){
+    if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||
+        strcmp(info, "heart") == 0 ||
+        (strcmp(info, "game over") == 0 && state->current_state == GAME_OVER)) {
       asset_render(asset);
       continue;
     }
     bool in_scene = false;
     for (size_t j = 0; j < scene_bodies(state->scene); j++) {
       if (scene_get_body(state->scene, j) == asset_body) {
-        asset_render(list_get(assets, i));
+        in_scene = true;
         break;
       }
     }
-    if (in_scene){
+    if (in_scene) {
       asset_render(asset);
     }
   }
 
-  if (state->current_state == GAME_OVER){
+  if (state->current_state == GAME_OVER) {
     render_game_over(state);
   }
 
@@ -925,15 +942,15 @@ bool emscripten_main(state_t *state) {
 }
 
 void emscripten_free(state_t *state) {
-  if (state->health_bar_rect){
+  if (state->health_bar_rect) {
     free(state->health_bar_rect);
   }
-  for (size_t i = 0; i < state->max_hearts; i++){
-    if (state->heart_rects[i]){
+  for (size_t i = 0; i < state->max_hearts; i++) {
+    if (state->heart_rects[i]) {
       free(state->heart_rects[i]);
     }
   }
-  if (state->game_over_rect){
+  if (state->game_over_rect) {
     free(state->game_over_rect);
   }
   list_free(asset_get_asset_list());
