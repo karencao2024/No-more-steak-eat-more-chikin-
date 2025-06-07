@@ -17,21 +17,21 @@ The keyboard will be the controller and main outlet for the user to interact wit
 
 ## Section 2: Feature Set
 ### Priority 1:
-- Aruesha: Implement cow movement with constant velocity (key handling with left and right arrow keys) 
+~~- Aruesha: Implement cow movement with constant velocity (key handling with left and right arrow keys) ~~
 - Aruesha: Implement parallax effect and have the screen dynamically move forward as the character progresses 
-- Karen: Create a function for collision detection between the cow and obstacles 
+~~- Karen: Create a function for collision detection between the cow and obstacles ~~
 - Grace: Implement background physics (Spikes, Platforms, Mud) 
 
 
 ### Priority 2:
 - Karen: Implement two types of farmers - one type of farmer that shoots bullets when the cow comes near and one type of farmer that is stationary and holds a fork (instantly kills the cow when they collide)
-- Grace: Implement cow arrow key movement (jumps with gravity force including double jumps, key handling with space bar, ducking/sliding) 
-- Aruesha: Draw graphics/sprites for the player (cow, ducking cow), background/setting (platforms), and obstacles (bullets, stakes, farmers)
+~~- Grace: Implement cow arrow key movement (jumps with gravity force including double jumps, key handling with space bar, ducking/sliding) ~~
+~~- Aruesha: Draw graphics/sprites for the player (cow, ducking cow), background/setting (platforms), and obstacles (bullets, stakes, farmers)~~
  
 
 ### Priority 3:
-- Karen: “Grass” food level-ups, which increase the health bar by adding a heart, render a clock on the screen under the health bar to keep track of time elapsed in the game
-- Aruesha: Implement a dynamically updating health bar with three hearts. Every time the player touches an obstacle, the number of hearts decreases by 1. When the player loses all their hearts, the game ends. If you fall off the screen player automatically loses.
+~~- Karen: “Grass” food level-ups, which increase the health bar by adding a heart, render a clock on the screen under the health bar to keep track of time elapsed in the game~~
+~~- Aruesha: Implement a dynamically updating health bar with three hearts. Every time the player touches an obstacle, the number of hearts decreases by 1. When the player loses all their hearts, the game ends. If you fall off the screen player automatically loses.~~
 - Grace: When you lose a heart, implement a “freezing” graphic that doesn’t allow the player to move for 1 second of time. 
 
 ### Priority 4:

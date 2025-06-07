@@ -132,7 +132,8 @@ collision_info_t find_collision(body_t *body1, body_t *body2) {
     return collision2;
   }
 
-  vector_t one_to_two = vec_subtract(body_get_centroid(body2), body_get_centroid(body1));
+  vector_t one_to_two =
+      vec_subtract(body_get_centroid(body2), body_get_centroid(body1));
 
   if (c1_overlap < c2_overlap) {
     double dot = vec_dot(one_to_two, collision1.axis);
@@ -144,6 +145,6 @@ collision_info_t find_collision(body_t *body1, body_t *body2) {
   double dot = vec_dot(one_to_two, collision2.axis);
   if (dot < 0) {
     collision2.axis = vec_negate(collision2.axis);
-  } 
+  }
   return collision2;
 }

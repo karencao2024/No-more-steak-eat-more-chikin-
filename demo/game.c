@@ -495,7 +495,7 @@ state_t *emscripten_init() {
 
   make_ground(state);
   generate_scene(state);
-  //generate_objects(state, OBSTACLE_PROBABILITY);
+  // generate_objects(state, OBSTACLE_PROBABILITY);
 
   state->font = TTF_OpenFont(FONT_PATH, TEXT_SIZE);
   state->rect1 = sdl_get_rect(MIN.x, MIN.y, TEXT_WIDTH, TEXT_HEIGHT);
@@ -528,22 +528,20 @@ bool check_player_platform_collision(state_t *state) {
         if (collision.axis.y < 0) {
           out = true;
         }
-         if (collision.axis.x > 0 && body_get_velocity(player).x > 0) {
-    body_reset_x_vel(player);
-    vector_t new_centroid = {.x = body_get_centroid(body).x -
-                                  (PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2),
-                             .y = body_get_centroid(player).y};
-    body_set_centroid(player, new_centroid);
-
-  } 
-  if (collision.axis.x < 0 && body_get_velocity(player).x < 0) {
-    body_reset_x_vel(player);
-    vector_t new_centroid = {.x = body_get_centroid(body).x +
-                                  PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
-                             .y = body_get_centroid(player).y};
-    body_set_centroid(player, new_centroid);
-  }
-
+        if (collision.axis.x > 0 && body_get_velocity(player).x > 0) {
+          body_reset_x_vel(player);
+          vector_t new_centroid = {.x = body_get_centroid(body).x -
+                                        (PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2),
+                                   .y = body_get_centroid(player).y};
+          body_set_centroid(player, new_centroid);
+        }
+        if (collision.axis.x < 0 && body_get_velocity(player).x < 0) {
+          body_reset_x_vel(player);
+          vector_t new_centroid = {.x = body_get_centroid(body).x +
+                                        PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
+                                   .y = body_get_centroid(player).y};
+          body_set_centroid(player, new_centroid);
+        }
       }
     }
   }
