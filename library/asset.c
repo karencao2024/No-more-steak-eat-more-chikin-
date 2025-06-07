@@ -142,3 +142,8 @@ void asset_replace(body_t *body, const char *filepath) {
   asset_remove_body(body);
   asset_make_image_with_body(filepath, body);
 }
+
+body_t *asset_get_body(asset_t *asset) {
+  image_asset_t *im_asset = (image_asset_t *)asset;
+  return im_asset->body;
+}

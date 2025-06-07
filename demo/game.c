@@ -70,6 +70,10 @@ const char *COW_DUCK = "assets/cow_bent_sprite.png";
 struct state {
   body_t *player;
   scene_t *scene;
+  scene_t *scene1;
+  scene_t *scene2;
+  list_t *scene1_objects;
+  list_t *scene2_objects;
 
   double time_since_init;
 
@@ -174,24 +178,24 @@ void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
   }
 }
 
-void make_platform_tile(state_t *state, vector_t upper_left,
+void make_platform_tile(state_t *state, scene_t *scene, vector_t upper_left,
                         const char *file_path, const char *platform_info) {
   vector_t center = {.x = upper_left.x + PLATFORM_TILE_DIM / 2,
                      .y = upper_left.y + PLATFORM_TILE_DIM / 2};
   body_t *platform =
       shape_make_rectangle(PLATFORM_TILE_DIM, PLATFORM_TILE_DIM, PLATFORM_MASS,
                            PLATFORM_COLOR, center, (void *)platform_info);
-  scene_add_body(state->scene, platform);
-  create_collision(state->scene, state->player, platform,
+  scene_add_body(scene, platform);
+  create_collision(scene, state->player, platform,
                    platform_collision_handler, state, 0, NULL);
-  asset_make_image_with_body(file_path, platform);
+  //asset_make_image_with_body(file_path, platform);
 }
 
 // makes the ground of the game
-void make_ground(state_t *state) {
+void make_ground(state_t *state, scene_t *scene) {
   for (size_t i = 0; i < MAX.x / PLATFORM_TILE_DIM; i++) {
     vector_t upper_left = {.x = i * PLATFORM_TILE_DIM, .y = 0};
-    make_platform_tile(state, upper_left, PLATFORM_TILE_PATH,
+    make_platform_tile(state, scene, upper_left, PLATFORM_TILE_PATH,
                        PLATFORM_TILE_INFO);
   }
 }
@@ -441,20 +445,20 @@ void shooting_farmer_collision_handler(body_t *body1, body_t *body2, vector_t ax
 
 
 
-body_t *make_object(state_t *state, vector_t object_center, object_type_t obj_idx) {
+body_t *make_object(state_t *state, scene_t *scene, vector_t object_center, object_type_t obj_idx) {
   object_t object = objects[obj_idx];
   body_t *body =
       shape_make_rectangle(object.width, object.height, object.mass,
                            object.color, object_center, (void *)object.info);
   body_set_velocity(body, object.velocity);
-  scene_add_body(state->scene, body);
+  scene_add_body(scene, body);
   switch (obj_idx) {
     case (SHOOTING_FARMER_RIGHT): {
-      create_collision(state->scene, state->player, body, shooting_farmer_collision_handler, state, 0,NULL);
+      create_collision(scene, state->player, body, shooting_farmer_collision_handler, state, 0,NULL);
       break;
     }
     default: {
-    create_collision(state->scene, state->player, body, nothing_handler, state, 0,NULL);
+    create_collision(scene, state->player, body, nothing_handler, state, 0,NULL);
     break;
     }
 
@@ -480,26 +484,26 @@ void farmer_shoot_bullet(state_t *state) {
     double distance = center.x - body_get_centroid(state->player).x;
     if (distance < SHOOTING_THRESHOLD && distance >= 0 &&
         strcmp(body_get_info(body), "shooting farmer left") == 0) {
-      body_t *bullet = make_object(state, center, BULLET_LEFT);
+        make_object(state, state->scene, center, BULLET_LEFT);
       // add collision between bullets and platforms
       for (size_t i = 0; i < scene_bodies(state->scene); i++) {
         body_t *body2 = scene_get_body(state->scene, i);
         char *info = (char *)body_get_info(body2);
         if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
         strcmp(info, PLATFORM_TOP_INFO) == 0) {
-          create_body_destructive_collision(state->scene, bullet, body2);
+          //create_body_destructive_collision(state->scene, bullet, body2);
         }
       }
       
     } else if (distance > -SHOOTING_THRESHOLD && distance <= 0 &&
                strcmp(body_get_info(body), "shooting farmer right") == 0) {
-      body_t *bullet = make_object(state, center, BULLET_RIGHT);
+      make_object(state, state->scene, center, BULLET_RIGHT);
       for (size_t i = 0; i < scene_bodies(state->scene); i++) {
         body_t *body2 = scene_get_body(state->scene, i);
         char *info = (char *)body_get_info(body2);
         if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
         strcmp(info, PLATFORM_TOP_INFO) == 0) {
-          create_body_destructive_collision(state->scene, bullet, body2);
+          //create_body_destructive_collision(state->scene, bullet, body2);
         }
       }
     }
@@ -508,12 +512,12 @@ void farmer_shoot_bullet(state_t *state) {
 
 //** STAGE GENERATION */
 // generates a setup of tiles that make a platform
-void generate_platform(state_t *state, double x, size_t index) {
+void generate_platform(state_t *state, scene_t *scene, double x, size_t index) {
   double x_coord = x;
   platform_t platform = PLATFORMS[index];
   for (size_t i = 0; i < platform.num_tiles; i++) {
     vector_t upper_left = (vector_t){x_coord, platform.tile_heights[i]};
-    make_platform_tile(state, upper_left, PLATFORM_TILE_PATH,
+    make_platform_tile(state, scene, upper_left, PLATFORM_TILE_PATH,
                        PLATFORM_TILE_INFO);
     x_coord = x_coord + PLATFORM_TILE_DIM;
   }
@@ -521,25 +525,42 @@ void generate_platform(state_t *state, double x, size_t index) {
   x_coord = x;
   for (size_t i = 0; i < platform.num_tops; i++) {
     vector_t upper_left = (vector_t){x_coord, platform.top_heights[i]};
-    make_platform_tile(state, upper_left, PLATFORM_TOP_PATH, PLATFORM_TOP_INFO);
+    make_platform_tile(state, scene, upper_left, PLATFORM_TOP_PATH, PLATFORM_TOP_INFO);
     x_coord = x_coord + PLATFORM_TILE_DIM;
   }
 }
 
+
 // generates the scene with random placement of platforms
-void generate_scene(state_t *state) {
+scene_t *generate_scene(state_t *state) {
+  scene_t *game_scene = scene_init();
+  make_ground(state, game_scene);
   double x = 0;
   for (size_t i = 0; i < PLATFORMS_PER_SCENE; i++) {
     size_t random = (rand() % NUM_PLATFORMS);
-    generate_platform(state, x, random);
+    generate_platform(state, game_scene, x, random);
     x = x + TILES_PER_PLATFORM * PLATFORM_TILE_DIM;
+  }
+  return game_scene;
+}
+
+void load_platform_assets(scene_t *scene) {
+  for (size_t i = 0; i < scene_bodies(scene); i++) {
+    body_t *body = scene_get_body(scene, i);
+    if (strcmp(body_get_info(body), "top") == 0) {
+      asset_make_image_with_body(PLATFORM_TOP_PATH, body);
+    }
+    else if (strcmp(body_get_info(body), "tile") == 0) {
+      asset_make_image_with_body(PLATFORM_TILE_PATH, body);
+    }
   }
 }
 
 // generates random obstacles on top of the platforms
-void generate_objects(state_t *state, double probability) {
-  for (size_t i = 0; i < scene_bodies(state->scene); i++) {
-    body_t *body = scene_get_body(state->scene, i);
+list_t *generate_objects(state_t *state, scene_t *scene, double probability) {
+  list_t *game_objects = list_init(10, NULL);
+  for (size_t i = 0; i < scene_bodies(scene); i++) {
+    body_t *body = scene_get_body(scene, i);
     if (strcmp(body_get_info(body), "top") == 0) {
       double random = (double)rand() / RAND_MAX;
       if (random < probability) {
@@ -547,10 +568,12 @@ void generate_objects(state_t *state, double probability) {
         vector_t center = body_get_centroid(body);
         vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
                                                 objects[index].height / 2};
-        make_object(state, object_center, index);
+        body_t *body = make_object(state, scene, object_center, index);
+        list_add(game_objects, body);
       }
     }
   }
+  return game_objects;
 }
 
 //** KEY HANDLING */
@@ -629,7 +652,6 @@ state_t *emscripten_init() {
   sdl_init(MIN, MAX);
   TTF_Init();
   state_t *state = malloc(sizeof(state_t));
-  state->scene = scene_init();
   state->on_platform = false;
   state->prev_key_press = 0;
   state->time_since_init = 0;
@@ -644,12 +666,26 @@ state_t *emscripten_init() {
       COW_WIDTH, COW_HEIGHT, COW_MASS, COW_COLOR, START_POS,
       (void *)PLAYER_INFO); 
   state->player = cow;
-  scene_add_body(state->scene, cow);
+  state->scene1 = generate_scene(state);
+  state->scene2 = generate_scene(state);
+  
+  scene_add_body(state->scene1, cow);
   asset_make_image_with_body(COW_RIGHT, cow);
+  load_platform_assets(state->scene1);
+  state->scene1_objects = generate_objects(state, state->scene1, OBSTACLE_PROBABILITY);
 
-  make_ground(state);
-  generate_scene(state);
-  generate_objects(state, OBSTACLE_PROBABILITY);
+  scene_add_body(state->scene2, cow);
+  asset_make_image_with_body(COW_RIGHT, cow);
+  load_platform_assets(state->scene2);
+  state->scene2_objects = generate_objects(state, state->scene2, OBSTACLE_PROBABILITY);
+
+  state->scene = state->scene1;
+  
+
+  //make_ground(state);
+  //generate_scene(state);
+  generate_objects(state, state->scene, OBSTACLE_PROBABILITY);
+
 
   state->font = TTF_OpenFont(FONT_PATH, TEXT_SIZE);
   state->rect1 = sdl_get_rect(MIN.x, MIN.y, TEXT_WIDTH, TEXT_HEIGHT);
@@ -676,6 +712,7 @@ void apply_gravity(state_t *state) {
     vector_t new_center = {.x = body_get_centroid(state->player).x,
                            .y = state->current_height};
     body_set_centroid(state->player, new_center);
+    body_reset_y_vel(state->player);
   }
 }
 
@@ -684,6 +721,8 @@ bool emscripten_main(state_t *state) {
   state->time_since_init += dt;
 
   sdl_clear();
+
+
 
  // check if cow fell off platform
   if (state->on_platform == true) {
@@ -698,11 +737,22 @@ bool emscripten_main(state_t *state) {
     farmer_shoot_bullet(state);
   }
 
-  
+  if (body_get_centroid(state->player).x > MAX.x) {
+    state->scene = state->scene2;
+    scene_add_body(state->scene, state->player);
+    body_set_centroid(state->player, (vector_t) {MIN.x, body_get_centroid(state->player).y});
+  }
 
   list_t *assets = asset_get_asset_list();
   for (size_t i = 0; i < list_size(assets); i++) {
-    asset_render(list_get(assets, i));
+    asset_t *asset = list_get(assets, i);
+    body_t *asset_body = asset_get_body(asset);
+    for (size_t j = 0; j < scene_bodies(state->scene); j++) {
+      if (scene_get_body(state->scene, j) == asset_body) {
+        asset_render(list_get(assets, i));
+        break;
+      }
+    }
   }
 
   // rendering the clock on the screen (need to use sdl_render bc otherwise will
