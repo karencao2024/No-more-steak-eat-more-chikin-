@@ -43,7 +43,7 @@ const double SPAWN_TIME = 1;
 const double SHOOTING_THRESHOLD = 100;
 
 const double RESET_BACK = 50;
-const vector_t START_POS = {CENTER.x, MAX.y - COW_HEIGHT / 2};
+const vector_t START_POS = {MAX.x - COW_WIDTH / 2, MAX.y / 2};
 
 const color_t FONT_COLOR = (color_t){1, 0, 0};
 const SDL_Color SDL_FONT_COLOR = (SDL_Color){0, 0, 0};
@@ -203,6 +203,9 @@ void make_ground(state_t *state, scene_t *scene) {
 void handle_platform_collisions(body_t *player, scene_t *scene) {
   for (size_t i = 1; i < scene_bodies(scene); i++) {
     body_t *body = scene_get_body(scene, i);
+    if (body_is_removed(body)) {
+      continue;
+    }
     char *info = (char *)body_get_info(body);
     if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
         strcmp(info, PLATFORM_TOP_INFO) == 0) {
@@ -230,6 +233,9 @@ void handle_platform_collisions(body_t *player, scene_t *scene) {
 bool check_on_platform(body_t *player, scene_t *scene) {
   for (size_t i = 1; i < scene_bodies(scene); i++) {
     body_t *body = scene_get_body(scene, i);
+    if (body_is_removed(body)) {
+      continue;
+    }
     char *info = (char *)body_get_info(body);
     if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
         strcmp(info, PLATFORM_TOP_INFO) == 0) {
@@ -366,6 +372,7 @@ void helps_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
 void shooting_farmer_collision_handler(body_t *body1, body_t *body2,
                                        vector_t axis, void *aux,
                                        double force_const) {
+  
   state_t *state = (state_t *)aux;
   object_t object;
   char *info = body_get_info(body2);
@@ -377,46 +384,17 @@ void shooting_farmer_collision_handler(body_t *body1, body_t *body2,
 
   if (axis.y < 0) {
     body_reset_y_vel(body1);
+    body_add_impulse(body1, PLAYER_JUMP_IMPULSE);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
                              .y = body_get_centroid(body2).y +
                                   PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
     body_set_centroid(body1, new_centroid); // ! maybe take out these functions
-    state->on_platform = true;
+    state->on_platform = false;
     state->current_height = new_centroid.y;
     state->jump_count = 0;
-    // // remove body2 and replace with squashed body
-    // body_t *body = body2;
-    // vector_t body2_cent = body_get_centroid(body2);
-    // vector_t new_body2_cent = {.x = body2_cent.x, .y = body2_cent.y -
-    // object.height / 2 + object.height / 10}; // magic number 10
-    // //body_remove(body2); // destroys in scene ticK?
-    // body_free(body);
-    // *body2 = *(shape_make_rectangle(object.width, object.height / 5,
-    // object.mass, object.color, new_body2_cent, object.info));
 
-    // body_reset_y_vel(body1);
-    // body_add_impulse(body1, PLAYER_JUMP_IMPULSE);
-    // vector_t new_body1_centroid = {.x = body_get_centroid(body1).x,
-    //                          .y = body_get_centroid(body2).y +
-    //                               object.height / 10 + COW_HEIGHT / 2}; //
-    //                               !magic number 10
-    // body_set_centroid(body1, new_body1_centroid); // ! maybe take out these
-    // functions
+    body_remove(body2);
 
-    // vector_t centroid = body_get_centroid(body2);
-    // asset_remove_body(body2);
-    // body_remove(body2);
-    // vector_t new_body2_centroid = {.x = centroid.x, .y = centroid.y -
-    // object.height / 2 + object.height / 10}; body_t *squashed =
-    // shape_make_rectangle(object.width, object.height / 5, object.mass,
-    // object.color, new_body2_centroid, NULL); scene_add_body(state->scene,
-    // squashed); asset_make_image_with_body(object.file_path, squashed);
-    // vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL};
-    // body_set_velocity(squashed, gravity);
-    // state->jump_count = 0;
-    // state->on_platform = true;
-    // state->current_height = new_centroid.y;
-    // state->jump_count = 0;
   } else if (axis.y > 0) {
     body_reset_y_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
@@ -450,9 +428,11 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
   scene_add_body(scene, body);
   switch (obj_idx) {
   case (SHOOTING_FARMER_RIGHT): {
-    create_collision(scene, state->player, body,
-                     shooting_farmer_collision_handler, state, 0, NULL);
+    create_collision(scene, state->player, body, shooting_farmer_collision_handler, state, 0, NULL);
     break;
+  }
+  case (SHOOTING_FARMER_LEFT): {
+    create_collision(scene, state->player, body, shooting_farmer_collision_handler, state, 0, NULL);
   }
   default: {
     create_collision(scene, state->player, body, nothing_handler, state, 0,
@@ -478,30 +458,39 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
 void farmer_shoot_bullet(state_t *state) {
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
+    if (body_is_removed(body)) {
+      continue;
+    }
     vector_t center = body_get_centroid(body);
     double distance = center.x - body_get_centroid(state->player).x;
     if (distance < SHOOTING_THRESHOLD && distance >= 0 &&
         strcmp(body_get_info(body), "shooting farmer left") == 0) {
-      make_object(state, state->scene, center, BULLET_LEFT);
+      body_t *bullet = make_object(state, state->scene, center, BULLET_LEFT);
       // add collision between bullets and platforms
       for (size_t i = 0; i < scene_bodies(state->scene); i++) {
         body_t *body2 = scene_get_body(state->scene, i);
+        if (body_is_removed(body2)) {
+          continue;
+        }
         char *info = (char *)body_get_info(body2);
         if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
             strcmp(info, PLATFORM_TOP_INFO) == 0) {
-          // create_body_destructive_collision(state->scene, bullet, body2);
+          create_body_destructive_collision(state->scene, bullet, body2);
         }
       }
 
     } else if (distance > -SHOOTING_THRESHOLD && distance <= 0 &&
                strcmp(body_get_info(body), "shooting farmer right") == 0) {
-      make_object(state, state->scene, center, BULLET_RIGHT);
+      body_t *bullet = make_object(state, state->scene, center, BULLET_RIGHT);
       for (size_t i = 0; i < scene_bodies(state->scene); i++) {
         body_t *body2 = scene_get_body(state->scene, i);
+        if (body_is_removed(body2)) {
+          continue;
+        }
         char *info = (char *)body_get_info(body2);
         if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
             strcmp(info, PLATFORM_TOP_INFO) == 0) {
-          // create_body_destructive_collision(state->scene, bullet, body2);
+          create_body_destructive_collision(state->scene, bullet, body2);
         }
       }
     }
@@ -545,6 +534,9 @@ scene_t *generate_scene(state_t *state) {
 void load_platform_assets(scene_t *scene) {
   for (size_t i = 0; i < scene_bodies(scene); i++) {
     body_t *body = scene_get_body(scene, i);
+    if (body_is_removed(body)) {
+      continue;
+    }
     if (strcmp(body_get_info(body), "top") == 0) {
       asset_make_image_with_body(PLATFORM_TOP_PATH, body);
     } else if (strcmp(body_get_info(body), "tile") == 0) {
@@ -558,6 +550,9 @@ list_t *generate_objects(state_t *state, scene_t *scene, double probability) {
   list_t *game_objects = list_init(10, NULL);
   for (size_t i = 0; i < scene_bodies(scene); i++) {
     body_t *body = scene_get_body(scene, i);
+    if (body_is_removed(body)) {
+      continue;
+    }
     if (strcmp(body_get_info(body), "top") == 0) {
       double random = (double)rand() / RAND_MAX;
       if (random < probability) {
@@ -654,6 +649,8 @@ state_t *emscripten_init() {
   state->up_pressed = false;
   state->jump_count = 0;
   state->hearts = 3;
+  state->current_height = START_POS.y;
+  
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
   asset_make_image(BACKGROUND_PATH, window);
@@ -663,6 +660,7 @@ state_t *emscripten_init() {
   state->player = cow;
   state->scene1 = generate_scene(state);
   state->scene2 = generate_scene(state);
+  
 
   scene_add_body(state->scene1, cow);
   asset_make_image_with_body(COW_RIGHT, cow);
@@ -730,19 +728,30 @@ bool emscripten_main(state_t *state) {
     farmer_shoot_bullet(state);
   }
 
-  if (body_get_centroid(state->player).x > MAX.x) {
+  if (body_get_centroid(state->player).x + COW_WIDTH / 2 > MAX.x) {
     state->scene = state->scene2;
     scene_add_body(state->scene, state->player);
     body_set_centroid(state->player,
                       (vector_t){MIN.x, body_get_centroid(state->player).y});
   }
+  // if (body_get_centroid(state->player).x - COW_WIDTH / 2 - PLATFORM_TILE_DIM < MIN.x) {
+  //   body_set_centroid(state->player,
+  //                     (vector_t){COW_WIDTH / 2, body_get_centroid(state->player).y});
+  //   body_reset_x_vel(state->player);
+  //   body_reset_y_vel(state->player);
+  //   state->on_platform = true;
+  // }
 
   list_t *assets = asset_get_asset_list();
   for (size_t i = 0; i < list_size(assets); i++) {
     asset_t *asset = list_get(assets, i);
     body_t *asset_body = asset_get_body(asset);
     for (size_t j = 0; j < scene_bodies(state->scene); j++) {
-      if (scene_get_body(state->scene, j) == asset_body) {
+      body_t *body = scene_get_body(state->scene, j);
+      if (body_is_removed(body)) {
+        continue;
+      }
+      if (body == asset_body) {
         asset_render(list_get(assets, i));
         break;
       }
