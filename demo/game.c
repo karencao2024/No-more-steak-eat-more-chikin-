@@ -36,7 +36,7 @@ const char *PLATFORM_TOP_INFO = "top";
 const color_t PLATFORM_COLOR = (color_t){1, 0, 0}; // red
 const double PLATFORM_MASS = 100000;
 const double PLATFORM_TILE_DIM = 30;
-const double PLATFORMS_PER_SCENE = 5;
+const double PLATFORMS_PER_SCENE = 8;
 const double TILES_PER_PLATFORM = 4;
 
 const double SPAWN_TIME = 1;
