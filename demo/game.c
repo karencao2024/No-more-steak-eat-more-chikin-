@@ -64,8 +64,11 @@ const double HEART_HEIGHT = 30;
 const double HEART_SPACING = 5;
 const double BAR_WIDTH = 100;
 const double BAR_HEIGHT = 35;
-const vector_t HEALTH_BAR_POSITION = {10, 420};
+const vector_t HEALTH_BAR_POSITION = {10, 450};
 const color_t COLOR_WHITE = {1.0, 1.0, 1.0, 1.0};
+
+const size_t NUM_RANDOM_SCENES = 5;
+const size_t NUM_GAME_SCENES = 5;
 
 const char *BACKGROUND_PATH = "assets/background_game.png";
 const char *COW_RIGHT = "assets/cow_sprite.png";
@@ -83,11 +86,10 @@ typedef enum game_state { PLAYING, GAME_OVER } game_state_t;
 
 struct state {
   body_t *player;
+  list_t *all_scenes;
+  size_t num_scenes;
   scene_t *scene;
-  scene_t *scene1;
-  scene_t *scene2;
-  list_t *scene1_objects;
-  list_t *scene2_objects;
+  size_t scene_index;
 
   double time_since_init;
 
@@ -218,7 +220,7 @@ void restart_game(state_t *state) {
   body_set_centroid(state->player, START_POS);
   body_set_velocity(state->player, (vector_t){0, 0});
   // need to change this so that it can clear and regenerate new random scenes
-  state->scene = state->scene1;
+  state->scene = list_get(state->all_scenes, 0);
 }
 
 // initialize health bar
@@ -691,9 +693,8 @@ void load_platform_assets(scene_t *scene) {
 }
 
 // generates random obstacles on top of the platforms
-list_t *generate_objects(state_t *state, scene_t *scene, double probability) {
-  list_t *game_objects = list_init(10, NULL);
-  for (size_t i = 0; i < scene_bodies(scene); i++) {
+void generate_objects(state_t *state, scene_t *scene, double probability) {
+  for (size_t i = 0; i < scene_bodies(scene); i = i + 2) {
     body_t *body = scene_get_body(scene, i);
     if (strcmp(body_get_info(body), "top") == 0) {
       double random = (double)rand() / RAND_MAX;
@@ -703,11 +704,18 @@ list_t *generate_objects(state_t *state, scene_t *scene, double probability) {
         vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
                                                 objects[index].height / 2};
         body_t *body = make_object(state, scene, object_center, index);
-        list_add(game_objects, body);
       }
     }
   }
-  return game_objects;
+}
+
+list_t *generate_random_scenes(state_t *state) {
+  list_t *all_scenes = list_init(NUM_RANDOM_SCENES, NULL); //should it be NULL? also make 5 a constant
+  for (size_t i = 0; i < NUM_RANDOM_SCENES; i++) {
+    scene_t *scene = generate_scene(state);
+    list_add(all_scenes, scene);
+  }
+  return all_scenes;
 }
 
 //** KEY HANDLING */
@@ -816,30 +824,23 @@ state_t *emscripten_init() {
   body_t *cow = shape_make_rectangle(COW_WIDTH, COW_HEIGHT, COW_MASS, COW_COLOR,
                                      START_POS, (void *)PLAYER_INFO);
   state->player = cow;
-  state->scene1 = generate_scene(state);
-  state->scene2 = generate_scene(state);
+  state->all_scenes = generate_random_scenes(state);
+  state->scene = list_get(state->all_scenes, 0);
+  state->num_scenes = (rand() % NUM_GAME_SCENES) + 1;
+  state->scene_index = 1;
+  printf("number of scenes %d \n", state->num_scenes);
 
-  scene_add_body(state->scene1, cow);
-  //asset_make_image_with_body(COW_RIGHT, cow);
-  load_platform_assets(state->scene1);
-  state->scene1_objects =
-      generate_objects(state, state->scene1, OBSTACLE_PROBABILITY);
-
-  scene_add_body(state->scene2, cow);
+  scene_add_body(state->scene, cow);
   asset_make_image_with_body(COW_RIGHT, cow);
-  load_platform_assets(state->scene2);
-  state->scene2_objects =
-      generate_objects(state, state->scene2, OBSTACLE_PROBABILITY);
+  load_platform_assets(state->scene);
+  generate_objects(state, state->scene, OBSTACLE_PROBABILITY);
 
-  state->scene = state->scene1;
 
   // make_ground(state);
   // generate_scene(state);
-  generate_objects(state, state->scene, OBSTACLE_PROBABILITY);
 
   state->font = TTF_OpenFont(FONT_PATH, TEXT_SIZE);
-  state->rect1 = sdl_get_rect(MIN.x, MIN.y, TEXT_WIDTH, TEXT_HEIGHT);
-  state->rect2 = sdl_get_rect(MIN.x, MIN.y + TEXT_HEIGHT, 100, TEXT_HEIGHT);
+  state->rect1 = sdl_get_rect(MIN.x, MIN.y + 50, TEXT_WIDTH, TEXT_HEIGHT);
   init_health_bar(state);
   // test spikes
   // vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
@@ -892,11 +893,21 @@ bool emscripten_main(state_t *state) {
     farmer_shoot_bullet(state);
   }
 
+  // changes scene when cow hits the right edge of the screen
   if (body_get_centroid(state->player).x > MAX.x) {
-    state->scene = state->scene2;
-    scene_add_body(state->scene, state->player);
-    body_set_centroid(state->player,
+    if (state->scene_index < state->num_scenes) {
+      state->scene = list_get(state->all_scenes, state->scene_index);
+      scene_add_body(state->scene, state->player);
+      load_platform_assets(state->scene);
+      generate_objects(state, state->scene, OBSTACLE_PROBABILITY);
+      state->on_platform = true;
+      body_set_centroid(state->player,
                       (vector_t){MIN.x, body_get_centroid(state->player).y});
+      handle_platform_collisions(state->player, state->scene);
+      state->scene_index++;
+
+
+    }
   }
 
   render_health_bar(state);
@@ -916,11 +927,11 @@ bool emscripten_main(state_t *state) {
     bool in_scene = false;
     for (size_t j = 0; j < scene_bodies(state->scene); j++) {
       if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||
-        strcmp(info, "heart") == 0 ||
-        (strcmp(info, "game over") == 0 && state->current_state == GAME_OVER)) {
+          strcmp(info, "heart") == 0 ||
+          (strcmp(info, "game over") == 0 &&
+           state->current_state == GAME_OVER)) {
         in_scene = true;
-      }
-      else if (scene_get_body(state->scene, j) == asset_body) {
+      } else if (scene_get_body(state->scene, j) == asset_body) {
         in_scene = true;
         break;
       }
