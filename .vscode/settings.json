@@ -4,6 +4,8 @@
         "collision.h": "c",
         "string.h": "c",
         "cmath": "c",
-        "platform.h": "c"
+        "platform.h": "c",
+        "type_traits": "c",
+        "limits": "c"
     }
 }

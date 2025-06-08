@@ -145,37 +145,49 @@ typedef struct platform {
   size_t num_layers;
   double (*tile_heights)[MAX_LAYERS];
   size_t num_tops;
-  double *top_heights;
+  size_t num_layers_tiles;
+  double (*top_heights)[MAX_LAYERS];
 } platform_t;
 
 //** PLATFORMS */
 platform_t PLATFORMS[] = {
     {.num_tiles = 3,
-      .num_layers = 2,
-     .tile_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 2}, {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 2},
-                                {PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 3}},
-     .num_tops = 3,
-     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 3,
-                               PLATFORM_TILE_DIM * 4}},
-    {.num_tiles = 0,
-      .num_layers = 1,
+     .num_layers_tiles = 3,
      .tile_heights = NULL,
      .num_tops = 3,
-     .top_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 3,
-                               PLATFORM_TILE_DIM * 3}},
+     .num_layers_tiles = 3,
+     .top_heights = (double[3][MAX_LAYERS]){
+             {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 7},
+             {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 7},
+             {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 7}},
+     },
+    {.num_tiles = 0,
+     .num_layers = 1,
+     .tile_heights = NULL,
+     .num_tops = 3,
+     .num_layers_tiles = 1,
+     .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3}, {PLATFORM_TILE_DIM * 3},
+                               {PLATFORM_TILE_DIM * 3}},
+    },
     {.num_tiles = 3,
-      .num_layers = 1,
-     .tile_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2}, {PLATFORM_TILE_DIM * 3},
-                                {PLATFORM_TILE_DIM * 2}},
+     .num_layers = 1,
+     .tile_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2},
+                                             {PLATFORM_TILE_DIM * 3},
+                                             {PLATFORM_TILE_DIM * 2}},
      .num_tops = 3,
-     .top_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 4,
-                               PLATFORM_TILE_DIM * 3}},
+     .num_layers_tiles = 1,
+     .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3}, {PLATFORM_TILE_DIM * 4},
+                               {PLATFORM_TILE_DIM * 3}},
+    },
     {.num_tiles = 0,
-      .num_layers = 1,
+     .num_layers = 1,
      .tile_heights = NULL,
      .num_tops = 3,
-     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
-                               PLATFORM_TILE_DIM * 2}}};
+     .num_layers_tiles = 1,
+     .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2}, {PLATFORM_TILE_DIM * 2},
+                               {PLATFORM_TILE_DIM * 2}},
+    }
+  };
 
 // platform_t LEVEL_PLATFORMS[NUM_VERTICAL_LEVELS][NUM_PLATFORMS] = {
 //   {
@@ -736,16 +748,18 @@ void generate_platform(state_t *state, scene_t *scene, double x, size_t index) {
     for (size_t j = 0; j < platform.num_layers; j++) {
       vector_t upper_left = (vector_t){x_coord, platform.tile_heights[i][j]};
       make_platform_tile(state, scene, upper_left, PLATFORM_TILE_PATH,
-                       PLATFORM_TILE_INFO);
+                         PLATFORM_TILE_INFO);
     }
     x_coord = x_coord + PLATFORM_TILE_DIM;
   }
 
   x_coord = x;
   for (size_t i = 0; i < platform.num_tops; i++) {
-    vector_t upper_left = (vector_t){x_coord, platform.top_heights[i]};
-    make_platform_tile(state, scene, upper_left, PLATFORM_TOP_PATH,
+    for (size_t j = 0; j < platform.num_layers_tiles; j++) {
+       vector_t upper_left = (vector_t){x_coord, platform.top_heights[i][j]};
+      make_platform_tile(state, scene, upper_left, PLATFORM_TOP_PATH,
                        PLATFORM_TOP_INFO);
+    }
     x_coord = x_coord + PLATFORM_TILE_DIM;
   }
 }
@@ -965,7 +979,6 @@ state_t *emscripten_init() {
   state->scene = list_get(state->all_scenes, 0);
   state->num_scenes = (rand() % NUM_GAME_SCENES) + 1;
   state->scene_index = 1;
-  printf("number of scenes %d \n", state->num_scenes);
 
   scene_add_body(state->scene, cow);
   asset_make_image_with_body(COW_RIGHT, cow);
