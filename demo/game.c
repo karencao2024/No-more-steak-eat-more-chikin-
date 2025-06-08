@@ -26,6 +26,7 @@ const double GRAVITATIONAL_ACCEL =
     9.8 * 100; // multiply by some amount to account for pixel size
 
 const char *PLAYER_INFO = "player";
+const char *WIFE_INFO = "wife";
 const double PLAYER_DEFAULT_SPEED = 150;
 const vector_t PLAYER_JUMP_IMPULSE = {.x = 0, .y = 10000};
 
@@ -52,6 +53,7 @@ const double SPEAKING_THRESHOLD = 100;
 
 const double RESET_BACK = 50;
 const vector_t START_POS = {COW_WIDTH / 2 + 50, MAX.y / 2};
+const vector_t WIFE_POS = {MAX.x - 30, PLATFORM_TILE_DIM + COW_HEIGHT / 2};
 
 const color_t FONT_COLOR = (color_t){1, 0, 0};
 const SDL_Color SDL_FONT_COLOR = (SDL_Color){0, 0, 0};
@@ -82,6 +84,7 @@ const size_t NUM_VERTICAL_LEVELS = 4;
 const double LEVEL_HEIGHT_SPACING = PLATFORM_TILE_DIM * 3;
 
 const char *BACKGROUND_PATH = "assets/background_game.png";
+const char *WIFE_PATH = "assets/cow_sprite_flipped.png";
 const char *COW_RIGHT = "assets/cow_sprite.png";
 const char *COW_LEFT = "assets/cow_sprite_flipped.png";
 const char *COW_RIGHT_HURT = "assets/cow_sprite_hurt.png";
@@ -93,12 +96,14 @@ const char *COW_DUCK = "assets/cow_bent_sprite.png";
 const char *HEARTS_PATH = "assets/full_heart_sprite.png";
 const char *EMPTY_HEARTS_PATH = "assets/empty_heart_sprite.png";
 const char *BAR_HEARTS_PATH = "assets/health_bar_sprite.png";
-const char *GAME_OVER_BACKGROUND_PATH = "assets/game_over_piskel.png";
+const char *GAME_OVER_LOSE_BACKGROUND_PATH = "assets/game_over_piskel.png";
+const char *GAME_OVER_WIN_BACKGROUND_PATH = "assets/game_over_piskel.png";
 
-typedef enum game_state { PLAYING, GAME_OVER } game_state_t;
+typedef enum game_state { PLAYING, GAME_OVER_LOSE, GAME_OVER_WIN} game_state_t;
 
 struct state {
   body_t *player;
+  body_t *wife;
   list_t *all_scenes;
   size_t num_scenes;
   scene_t *scene;
@@ -108,6 +113,7 @@ struct state {
 
   double time_since_init;
 
+  double min_time;
   bool on_platform;
   double current_height;
 
@@ -379,7 +385,7 @@ void restart_game(state_t *state) {
 
 // render game over screen
 void render_game_over(state_t *state) {
-  asset_make_image_with_body(GAME_OVER_BACKGROUND_PATH, state->game_over_body);
+  asset_make_image_with_body(GAME_OVER_LOSE_BACKGROUND_PATH, state->game_over_body);
 
   char final_time[64];
   sprintf(final_time, "Final Time: %d seconds", (int)(state->time_since_init));
@@ -387,13 +393,37 @@ void render_game_over(state_t *state) {
   SDL_Rect *time_rect = sdl_get_rect(CENTER.x - 100, CENTER.y - 50, 200, 40);
   sdl_render_text(state->font, final_time, SDL_FONT_COLOR, time_rect);
 
-  char game_over_msg[] = "Press R to Restart or Q to Quit";
+  char game_over_msg[] = "You LOST! Press R to Restart or Q to Quit!";
   SDL_Rect *msg_rect = sdl_get_rect(CENTER.x - 200, CENTER.y, 400, 40);
   sdl_render_text(state->font, game_over_msg, SDL_FONT_COLOR, msg_rect);
 
   free(time_rect);
   free(msg_rect);
 }
+
+void render_game_over_win(state_t *state) {
+  asset_make_image_with_body(GAME_OVER_WIN_BACKGROUND_PATH, state->game_over_body);
+
+  char final_time[64];
+  sprintf(final_time, "Final Time: %d seconds", (int)(state->time_since_init));
+  
+  char min_time[64];
+  sprintf(min_time, "Fastest Time: %d seconds", (int)(state->min_time));
+
+  SDL_Rect *time_rect = sdl_get_rect(CENTER.x - 100, CENTER.y - 50, 200, 40);
+  sdl_render_text(state->font, final_time, SDL_FONT_COLOR, time_rect);
+
+  SDL_Rect *min_rect = sdl_get_rect(CENTER.x - 100, CENTER.y - 100, 200, 40);
+  sdl_render_text(state->font, min_time, SDL_FONT_COLOR, min_rect);
+
+  char game_over_msg[] = "You WON! Press R to Restart or Q to Quit or Reload the page for a new setup!";
+  SDL_Rect *msg_rect = sdl_get_rect(CENTER.x - 300, CENTER.y, 800, 40);
+  sdl_render_text(state->font, game_over_msg, SDL_FONT_COLOR, msg_rect);
+
+  free(time_rect);
+  free(msg_rect);
+}
+
 
 void make_platform_tile(state_t *state, scene_t *scene, vector_t upper_left,
                         const char *file_path, const char *platform_info) {
@@ -936,7 +966,7 @@ list_t *generate_random_scenes(state_t *state) {
 //** KEY HANDLING */
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   // game over keys
-  if (state->current_state == GAME_OVER) {
+  if (state->current_state == GAME_OVER_LOSE || state->current_state == GAME_OVER_WIN) {
     if (type == KEY_PRESSED) {
       switch (key) {
       case 'r':
@@ -1036,6 +1066,7 @@ state_t *emscripten_init() {
   state->is_hurt = false;
   state->time_since_hurt = 0;
   state->in_zone = false;
+  state->min_time = __DBL_MAX__;
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
   body_t *background = shape_make_rectangle(MAX.x, MAX.y, 10, PLATFORM_COLOR,
@@ -1044,14 +1075,18 @@ state_t *emscripten_init() {
 
   body_t *cow = shape_make_rectangle(COW_WIDTH, COW_HEIGHT, COW_MASS, COW_COLOR,
                                      START_POS, (void *)PLAYER_INFO);
+  body_t *wife = shape_make_rectangle(COW_WIDTH, COW_HEIGHT, COW_MASS, COW_COLOR, WIFE_POS, (void *)WIFE_INFO);
   state->player = cow;
+  state->wife = wife;
   state->all_scenes = generate_random_scenes(state);
   state->scene = list_get(state->all_scenes, 0);
   state->num_scenes = (rand() % NUM_GAME_SCENES) + 1;
+  printf("num scenes %d \n", state->num_scenes);
   state->scene_index = 1;
 
   scene_add_body(state->scene, cow);
   asset_make_image_with_body(COW_RIGHT, cow);
+  asset_make_image_with_body(WIFE_PATH, wife);
   load_platform_assets(state->scene);
   generate_objects(state, state->scene, OBSTACLE_PROBABILITY);
 
@@ -1091,6 +1126,7 @@ bool emscripten_main(state_t *state) {
 
   sdl_clear();
 
+  // playing the sound effect when the farmer is near
   bool state_now = is_farmer_near(state);
   if (state_now && !(state->in_zone)) {
     Mix_HaltChannel(-1);
@@ -1099,10 +1135,11 @@ bool emscripten_main(state_t *state) {
   state->in_zone = state_now;
 
   if (state->hearts == 0) {
-    state->current_state = GAME_OVER;
+    state->current_state = GAME_OVER_LOSE;
   }
-  // handles game over state
-  if (state->current_state == GAME_OVER) {
+
+  // handles game over lose state
+  if (state->current_state == GAME_OVER_LOSE) {
     if (state->prev_key_press == RIGHT_ARROW) {
       asset_replace(state->player, COW_RIGHT);
     } else if (state->prev_key_press == LEFT_ARROW) {
@@ -1112,8 +1149,6 @@ bool emscripten_main(state_t *state) {
     sdl_show();
     return false;
   }
-
-  state->time_since_init += dt;
 
   if (state->is_hurt) {
     state->time_since_hurt += dt;
@@ -1141,6 +1176,28 @@ bool emscripten_main(state_t *state) {
     farmer_shoot_bullet(state);
   }
 
+  //add the wife cow to the last scene
+  if ((state->scene_index) == state->num_scenes) {
+      scene_add_body(state->scene, state->wife);
+      if (find_collision(state->player, state->wife).collided) {
+        state->current_state = GAME_OVER_WIN;
+        if (state->time_since_init < state->min_time) {
+          state->min_time = state->time_since_init;
+        }
+      }
+  }
+
+  if (state->current_state == GAME_OVER_WIN) {
+    if (state->prev_key_press == RIGHT_ARROW) {
+      asset_replace(state->player, COW_RIGHT);
+    } else if (state->prev_key_press == LEFT_ARROW) {
+      asset_replace(state->player, COW_LEFT);
+    }
+    render_game_over_win(state);
+    sdl_show();
+    return false;
+  }
+
   // changes scene when cow hits the right edge of the screen
   if (body_get_centroid(state->player).x > MAX.x) {
     if (state->scene_index < state->num_scenes) {
@@ -1158,8 +1215,11 @@ bool emscripten_main(state_t *state) {
 
   render_health_bar(state);
 
-  if (state->current_state == GAME_OVER) {
+  if (state->current_state == GAME_OVER_LOSE) {
     render_game_over(state);
+  }
+  else if (state->current_state == GAME_OVER_WIN) {
+    render_game_over_win(state);
   }
 
   list_t *assets = asset_get_asset_list();
@@ -1175,7 +1235,7 @@ bool emscripten_main(state_t *state) {
       if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||
           strcmp(info, "heart") == 0 ||
           (strcmp(info, "game over") == 0 &&
-           state->current_state == GAME_OVER)) {
+           state->current_state == GAME_OVER_LOSE)) {
         in_scene = true;
       } else if (scene_get_body(state->scene, j) == asset_body) {
         in_scene = true;
@@ -1199,7 +1259,7 @@ bool emscripten_main(state_t *state) {
 
   sdl_show();
   scene_tick(state->scene, dt);
-
+  state->time_since_init += dt;
   return false;
 }
 
