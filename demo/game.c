@@ -31,8 +31,8 @@ const double PLAYER_DEFAULT_SPEED = 150;
 const vector_t PLAYER_JUMP_IMPULSE = {.x = 0, .y = 10000};
 
 const color_t COW_COLOR = (color_t){1, 1, 1}; // white
-const double COW_WIDTH = 30;
-const double COW_HEIGHT = 30;
+const double COW_WIDTH = 28;
+const double COW_HEIGHT = 28;
 const double COW_MASS = 40;
 
 const color_t GROUND_COLOR = (color_t){0, 0, 0}; // black
@@ -61,7 +61,7 @@ const size_t TEXT_SIZE = 16;
 const double TEXT_WIDTH = 200;
 const double TEXT_HEIGHT = 40;
 
-const size_t NUM_PLATFORMS = 4;
+const size_t NUM_PLATFORMS = 6;
 
 const size_t NUM_OBJECTS = 6;
 const double OBSTACLE_PROBABILITY = 0.4;
@@ -84,7 +84,7 @@ const size_t NUM_VERTICAL_LEVELS = 4;
 const double LEVEL_HEIGHT_SPACING = PLATFORM_TILE_DIM * 3;
 
 const char *BACKGROUND_PATH = "assets/background_game.png";
-const char *WIFE_PATH = "assets/cow_sprite_flipped.png";
+const char *WIFE_PATH = "assets/wife_cow_sprite.png";
 const char *COW_RIGHT = "assets/cow_sprite.png";
 const char *COW_LEFT = "assets/cow_sprite_flipped.png";
 const char *COW_RIGHT_HURT = "assets/cow_sprite_hurt.png";
@@ -93,11 +93,12 @@ const char *FONT_PATH = "assets/Roboto-Regular.ttf";
 const char *PLATFORM_TILE_PATH = "assets/medium_platform_sprite.png";
 const char *PLATFORM_TOP_PATH = "assets/platform_grass_sprite.png";
 const char *COW_DUCK = "assets/cow_bent_sprite.png";
+const char *COW_DUCK_FLIP = "assets/cow_bent_sprite_flipped.png";
 const char *HEARTS_PATH = "assets/full_heart_sprite.png";
 const char *EMPTY_HEARTS_PATH = "assets/empty_heart_sprite.png";
 const char *BAR_HEARTS_PATH = "assets/health_bar_sprite.png";
-const char *GAME_OVER_LOSE_BACKGROUND_PATH = "assets/game_over_piskel.png";
-const char *GAME_OVER_WIN_BACKGROUND_PATH = "assets/game_over_piskel.png";
+const char *GAME_OVER_LOSE_BACKGROUND_PATH = "assets/You_lose_scene.png";
+const char *GAME_OVER_WIN_BACKGROUND_PATH = "assets/You_Win_Scene.png";
 
 typedef enum game_state { PLAYING, GAME_OVER_LOSE, GAME_OVER_WIN } game_state_t;
 
@@ -145,6 +146,9 @@ struct state {
 
   body_t *heart_bodies[3];
   body_t *game_over_body;
+
+  bool game_over_asset_created;
+  game_state_t previous_state;
 };
 
 typedef struct object {
@@ -175,14 +179,23 @@ platform_t PLATFORMS[] = {
         .tile_heights = NULL,
         .num_tops = 3,
         .num_layers_tiles = 3,
-        .top_heights =
-            (double[3][MAX_LAYERS]){
-                {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4,
-                 PLATFORM_TILE_DIM * 7},
-                {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4,
-                 PLATFORM_TILE_DIM * 7},
-                {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4,
-                 PLATFORM_TILE_DIM * 7}},
+        .top_heights = (double[4][MAX_LAYERS]){
+             {PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 11},
+             {PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 11},
+             {PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 11},
+             },
+    },
+    {
+        .num_tiles = 3,
+        .num_layers_tiles = 2,
+        .tile_heights = NULL,
+        .num_tops = 3,
+        .num_layers_tiles = 2,
+        .top_heights = (double[4][MAX_LAYERS]){
+             {PLATFORM_TILE_DIM * 1.5, PLATFORM_TILE_DIM * 5.5},
+             {PLATFORM_TILE_DIM * 1.5, PLATFORM_TILE_DIM * 5.5},
+             {PLATFORM_TILE_DIM * 1.5, PLATFORM_TILE_DIM * 5.5},
+             },
     },
     {
         .num_tiles = 0,
@@ -190,9 +203,8 @@ platform_t PLATFORMS[] = {
         .tile_heights = NULL,
         .num_tops = 3,
         .num_layers_tiles = 1,
-        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3},
-                                               {PLATFORM_TILE_DIM * 3},
-                                               {PLATFORM_TILE_DIM * 3}},
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3}, {PLATFORM_TILE_DIM * 3.5},
+                               {PLATFORM_TILE_DIM * 3}},
     },
     {
         .num_tiles = 3,
@@ -202,9 +214,8 @@ platform_t PLATFORMS[] = {
                                                 {PLATFORM_TILE_DIM * 2}},
         .num_tops = 3,
         .num_layers_tiles = 1,
-        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3},
-                                               {PLATFORM_TILE_DIM * 4},
-                                               {PLATFORM_TILE_DIM * 3}},
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3}, {PLATFORM_TILE_DIM * 4},
+                               {PLATFORM_TILE_DIM * 3}},
     },
     {
         .num_tiles = 0,
@@ -212,72 +223,19 @@ platform_t PLATFORMS[] = {
         .tile_heights = NULL,
         .num_tops = 3,
         .num_layers_tiles = 1,
-        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2},
-                                               {PLATFORM_TILE_DIM * 2},
-                                               {PLATFORM_TILE_DIM * 2}},
-    }};
-
-// platform_t LEVEL_PLATFORMS[NUM_VERTICAL_LEVELS][NUM_PLATFORMS] = {
-//   {
-//     {.num_tiles = 4, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1,
-//     PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1},
-//     .num_tops = 4, .top_heights = (double[]){PLATFORM_TILE_DIM * 2,
-//     PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}},
-//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1,
-//     PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1}, .num_tops = 3,
-//     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
-//     PLATFORM_TILE_DIM * 2}},
-//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1,
-//     PLATFORM_TILE_DIM * 1}, .num_tops = 2, .top_heights =
-//     (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}},
-//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1,
-//     PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1}, .num_tops = 3,
-//     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
-//     PLATFORM_TILE_DIM * 2}}
-//   },
-//   {
-//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4,
-//     PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4}, .num_tops = 3,
-//     .top_heights = (double[]){PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5,
-//     PLATFORM_TILE_DIM * 5}},
-//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4,
-//     PLATFORM_TILE_DIM * 4}, .num_tops = 2, .top_heights =
-//     (double[]){PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5}},
-//     {.num_tiles = 4, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4,
-//     PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4},
-//     .num_tops = 4, .top_heights = (double[]){PLATFORM_TILE_DIM * 5,
-//     PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5}},
-//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4},
-//     .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 5}}
-//   },
-//   {
-//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7,
-//     PLATFORM_TILE_DIM * 7}, .num_tops = 2, .top_heights =
-//     (double[]){PLATFORM_TILE_DIM * 8, PLATFORM_TILE_DIM * 8}},
-//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7},
-//     .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 8}},
-//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7,
-//     PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 7}, .num_tops = 3,
-//     .top_heights = (double[]){PLATFORM_TILE_DIM * 8, PLATFORM_TILE_DIM * 8,
-//     PLATFORM_TILE_DIM * 8}},
-//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7,
-//     PLATFORM_TILE_DIM * 7}, .num_tops = 2, .top_heights =
-//     (double[]){PLATFORM_TILE_DIM * 8, PLATFORM_TILE_DIM * 8}}
-//   },
-//   {
-//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10},
-//     .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 11}},
-//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10,
-//     PLATFORM_TILE_DIM * 10}, .num_tops = 2, .top_heights =
-//     (double[]){PLATFORM_TILE_DIM * 11, PLATFORM_TILE_DIM * 11}},
-//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10},
-//     .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 11}},
-//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10,
-//     PLATFORM_TILE_DIM * 10, PLATFORM_TILE_DIM * 10}, .num_tops = 3,
-//     .top_heights = (double[]){PLATFORM_TILE_DIM * 11, PLATFORM_TILE_DIM * 11,
-//     PLATFORM_TILE_DIM * 11}}
-//   }
-// };
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2}, {PLATFORM_TILE_DIM * 2},
+                               {PLATFORM_TILE_DIM * 2}},
+    },
+    {
+        .num_tiles = 0,
+        .num_layers = 1,
+        .tile_heights = NULL,
+        .num_tops = 3,
+        .num_layers_tiles = 1,
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 1}, {PLATFORM_TILE_DIM * 1},
+                               {PLATFORM_TILE_DIM * 1}},
+    }
+  };
 
 // body1 is the player
 void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
@@ -373,20 +331,21 @@ void restart_game(state_t *state) {
   state->is_ducking = false;
   state->dash_points = 0;
   state->dash_timer = 0;
+  state->game_over_asset_created = false;
+  state->previous_state = PLAYING;
 
   body_set_centroid(state->player, START_POS);
   body_set_velocity(state->player, (vector_t){0, 0});
 
   render_health_bar(state);
 
-  // need to change this so that it can clear and regenerate new random scenes
   state->scene = list_get(state->all_scenes, 0);
 }
 
 // render game over screen
 void render_game_over(state_t *state) {
-  asset_make_image_with_body(GAME_OVER_LOSE_BACKGROUND_PATH,
-                             state->game_over_body);
+  // asset_make_image_with_body(GAME_OVER_LOSE_BACKGROUND_PATH,
+  //                            state->game_over_body);
 
   char final_time[64];
   sprintf(final_time, "Final Time: %d seconds", (int)(state->time_since_init));
@@ -519,7 +478,7 @@ object_t objects[] = {
         .color = (color_t){1, 0, 0},
         .mass = 10,
         .width = 30,
-        .height = 50,
+        .height = 45,
         .file_path = "assets/farmer_stake_sprite_flipped.png",
         //.handler = nothing_handler,
         .velocity = {0, 0},
@@ -529,7 +488,7 @@ object_t objects[] = {
         .color = (color_t){1, 0, 0},
         .mass = 10,
         .width = 30,
-        .height = 50,
+        .height = 45,
         .file_path = "assets/farmer_shooting_sprite_flipped.png",
         //.handler = platform_collision_handler,
         .velocity = {0, 0},
@@ -539,7 +498,7 @@ object_t objects[] = {
         .color = (color_t){1, 0, 0},
         .mass = 10,
         .width = 30,
-        .height = 50,
+        .height = 45,
         .file_path = "assets/farmer_shooting_sprite.png",
         //.handler = platform_collision_handler,
         .velocity = {0, 0},
@@ -640,6 +599,12 @@ void grass_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
   if (state->hearts < state->max_hearts) {
     state->hearts++;
   }
+  body_remove(body2);
+}
+
+void mud_handler(body_t *body1, body_t *body2, vector_t axis, void *aux, double force_const){
+  state_t *state = (state_t *)aux;
+  state->dash_points++;
   body_remove(body2);
 }
 
@@ -768,6 +733,9 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
     create_collision(scene, state->player, body, grass_handler, (void *)state,
                      0, NULL);
     break;
+  case MUD:
+    create_collision(scene, state->player, body, mud_handler, (void *)state, 0, NULL);
+    break;
   case BULLET_LEFT:
     for (size_t i = 0; i < scene_bodies(state->scene); i++) {
       body_t *body2 = scene_get_body(state->scene, i);
@@ -871,60 +839,6 @@ scene_t *generate_scene(state_t *state) {
     x = x + TILES_PER_PLATFORM * PLATFORM_TILE_DIM;
   }
   return game_scene;
-  //   double scene_width = TILES_PER_PLATFORM * PLATFORM_TILE_DIM *
-  //   PLATFORMS_PER_SCENE; double platform_spacing = scene_width /
-  //   PLATFORMS_PER_SCENE; for (size_t level = 0; level < NUM_VERTICAL_LEVELS;
-  //   level++){
-  //     double x = 0;
-  //     for (size_t i = 0; i < PLATFORMS_PER_SCENE; i++){
-  //       size_t platform_index;
-  //       if (level == 0){
-  //         int platform_index;
-  //         if (rand() % 2 == 0){
-  //           platform_index = 0;
-  //         }
-  //         else{
-  //           platform_index = 1;
-  //         }
-  //       }
-  //       else if(level == 1){
-  //         platform_index = rand() % NUM_PLATFORMS;
-  //       }
-  //       else{
-  //         int platform_index;
-  //         if (rand() % 2 == 0){
-  //           platform_index = 1;
-  //         }
-  //         else{
-  //           platform_index = 3;
-  //         }
-  //       }
-  //       generate_platform_at_level(state, game_scene, x, level,
-  //       platform_index); x += platform_spacing;
-  //     }
-  //   }
-  //   return game_scene;
-  // }
-
-  // void generate_platform_at_level(state_t *state, scene_t *scene, double x,
-  // size_t level, size_t platform_index){
-  //   if (level >= NUM_VERTICAL_LEVELS || platform_index >= NUM_PLATFORMS){
-  //     return;
-  //   }
-  //   double x_coord = x;
-  //   platform_t platform = LEVEL_PLATFORMS[level][platform_index];
-
-  //   for (size_t i = 0; i < platform.num_tiles; i++){
-  //     vector_t upper_left = (vector_t){x_coord, platform.tile_heights[i]};
-  //     make_platform_tile(state, scene, upper_left, PLATFORM_TILE_PATH,
-  //     PLATFORM_TILE_INFO); x_coord += PLATFORM_TILE_DIM;
-  //   }
-  //   x_coord = x;
-  //   for (size_t i = 0; i < platform.num_tops; i++){
-  //     vector_t upper_left = (vector_t){x_coord, platform.top_heights[i]};
-  //     make_platform_tile(state, scene, upper_left, PLATFORM_TOP_PATH,
-  //     PLATFORM_TOP_INFO); x_coord += PLATFORM_TILE_DIM;
-  //   }
 }
 
 void load_platform_assets(scene_t *scene) {
@@ -1014,16 +928,23 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
       }
       break;
     case DOWN_ARROW:
-      if (!state->is_ducking) {
+      if (!state->is_ducking && state->prev_key_press == RIGHT_ARROW) {
         asset_replace(player, COW_DUCK);
+        state->is_ducking = true;
+      }
+      else if (!state->is_ducking && state->prev_key_press == LEFT_ARROW) {
+        asset_replace(player, COW_DUCK_FLIP);
         state->is_ducking = true;
       }
       break;
     case 'd':
       if (state->dash_points > 0 && !state->is_dashing) {
-        vector_t direction = vec_get_unit(body_get_velocity(player));
-        vector_t dash_velocity = vec_multiply(2.0, direction);
-        body_set_velocity(player, dash_velocity);
+        if (state->prev_key_press == RIGHT_ARROW) {
+          vel.x = PLAYER_DEFAULT_SPEED * 2;
+        }
+        else if (state->prev_key_press == LEFT_ARROW) {
+          vel.x = PLAYER_DEFAULT_SPEED * -2;
+        }
         state->is_dashing = true;
         state->dash_timer = 1.0;
         state->dash_points--;
@@ -1066,10 +987,15 @@ state_t *emscripten_init() {
   state->up_pressed = false;
   state->jump_count = 0;
   state->hearts = 3;
+  state->dash_points = 0;
+  state->is_dashing = false;
+  state->dash_timer = 0.0;
   state->is_hurt = false;
   state->time_since_hurt = 0;
   state->in_zone = false;
   state->min_time = __DBL_MAX__;
+  state->game_over_asset_created = false;
+  state->previous_state = PLAYING;
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
   body_t *background = shape_make_rectangle(MAX.x, MAX.y, 10, PLATFORM_COLOR,
@@ -1098,7 +1024,8 @@ state_t *emscripten_init() {
   // generate_scene(state);
 
   state->font = TTF_OpenFont(FONT_PATH, TEXT_SIZE);
-  state->rect1 = sdl_get_rect(MIN.x, MIN.y + 50, TEXT_WIDTH, TEXT_HEIGHT);
+  state->rect1 = sdl_get_rect(MIN.x+10, MIN.y + 50, TEXT_WIDTH, TEXT_HEIGHT);
+  state->rect2 = sdl_get_rect(MAX.x - TEXT_WIDTH - 10, MIN.y + 20, TEXT_WIDTH, TEXT_HEIGHT);
   init_health_bar(state);
   // test spikes
   // vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
@@ -1127,6 +1054,16 @@ void apply_gravity(state_t *state) {
 
 bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
+
+  if (state->is_dashing){
+    state->dash_timer -= dt;
+    if (state->dash_timer <= 0){
+      state->is_dashing = false;
+      vector_t current_vel = body_get_velocity(state->player);
+      vector_t normal_vel = {current_vel.x / 2.0, current_vel.y};
+      body_set_velocity(state->player, normal_vel);
+    }
+  }
 
   sdl_clear();
 
@@ -1165,6 +1102,18 @@ bool emscripten_main(state_t *state) {
 
       state->is_hurt = false;
     }
+  }
+
+  // Check for state transitions
+  if (state->current_state != state->previous_state) {
+    if (state->current_state == GAME_OVER_LOSE) {
+      asset_make_image_with_body(GAME_OVER_LOSE_BACKGROUND_PATH, state->game_over_body);
+      state->game_over_asset_created = true;
+    } else if (state->current_state == GAME_OVER_WIN) {
+      asset_make_image_with_body(GAME_OVER_WIN_BACKGROUND_PATH, state->game_over_body);
+      state->game_over_asset_created = true;
+    }
+    state->previous_state = state->current_state;
   }
 
   // check if cow fell off platform
@@ -1235,10 +1184,7 @@ bool emscripten_main(state_t *state) {
     char *info = (char *)body_get_info(asset_body);
     bool in_scene = false;
     for (size_t j = 0; j < scene_bodies(state->scene); j++) {
-      if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||
-          strcmp(info, "heart") == 0 ||
-          (strcmp(info, "game over") == 0 &&
-           state->current_state == GAME_OVER_LOSE)) {
+      if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 || strcmp(info, "heart") == 0 || (strcmp(info, "game over") == 0 && (state->current_state == GAME_OVER_LOSE || state->current_state == GAME_OVER_WIN))) {
         in_scene = true;
       } else if (scene_get_body(state->scene, j) == asset_body) {
         in_scene = true;
@@ -1256,6 +1202,11 @@ bool emscripten_main(state_t *state) {
   char clock[32];
   sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
   sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect1);
+
+  //dash points
+  char dash_display[32];
+  sprintf(dash_display, "Dash Points: %d", state->dash_points);
+  sdl_render_text(state->font, dash_display, SDL_FONT_COLOR, state->rect2);
 
   // health bar
   render_health_bar(state);
