@@ -25,7 +25,7 @@ body_t *shape_make_rectangle(size_t w, size_t h, double mass, color_t color,
   if (info == NULL) {
     rect = body_init(c, mass, color);
   } else {
-    rect = body_init_with_info(c, mass, color, info, free);
+    rect = body_init_with_info(c, mass, color, info, NULL);
   }
 
   body_set_centroid(rect, center);
