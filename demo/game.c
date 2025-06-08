@@ -1,11 +1,11 @@
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_mixer.h>
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_mixer.h>
 
 #include "asset.h"
 #include "asset_cache.h"
@@ -121,7 +121,7 @@ struct state {
 
   int dash_points;
   double dash_timer;
- double time_since_hurt;
+  double time_since_hurt;
   bool is_hurt;
 
   size_t hearts;
@@ -163,43 +163,53 @@ typedef struct platform {
 
 //** PLATFORMS */
 platform_t PLATFORMS[] = {
-    {.num_tiles = 3,
-     .num_layers_tiles = 3,
-     .tile_heights = NULL,
-     .num_tops = 3,
-     .num_layers_tiles = 3,
-     .top_heights = (double[3][MAX_LAYERS]){
-             {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 7},
-             {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 7},
-             {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 7}},
-     },
-    {.num_tiles = 0,
-     .num_layers = 1,
-     .tile_heights = NULL,
-     .num_tops = 3,
-     .num_layers_tiles = 1,
-     .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3}, {PLATFORM_TILE_DIM * 3},
-                               {PLATFORM_TILE_DIM * 3}},
+    {
+        .num_tiles = 3,
+        .num_layers_tiles = 3,
+        .tile_heights = NULL,
+        .num_tops = 3,
+        .num_layers_tiles = 3,
+        .top_heights =
+            (double[3][MAX_LAYERS]){
+                {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4,
+                 PLATFORM_TILE_DIM * 7},
+                {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4,
+                 PLATFORM_TILE_DIM * 7},
+                {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 4,
+                 PLATFORM_TILE_DIM * 7}},
     },
-    {.num_tiles = 3,
-     .num_layers = 1,
-     .tile_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2},
-                                             {PLATFORM_TILE_DIM * 3},
-                                             {PLATFORM_TILE_DIM * 2}},
-     .num_tops = 3,
-     .num_layers_tiles = 1,
-     .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3}, {PLATFORM_TILE_DIM * 4},
-                               {PLATFORM_TILE_DIM * 3}},
+    {
+        .num_tiles = 0,
+        .num_layers = 1,
+        .tile_heights = NULL,
+        .num_tops = 3,
+        .num_layers_tiles = 1,
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3},
+                                               {PLATFORM_TILE_DIM * 3},
+                                               {PLATFORM_TILE_DIM * 3}},
     },
-    {.num_tiles = 0,
-     .num_layers = 1,
-     .tile_heights = NULL,
-     .num_tops = 3,
-     .num_layers_tiles = 1,
-     .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2}, {PLATFORM_TILE_DIM * 2},
-                               {PLATFORM_TILE_DIM * 2}},
-    }
-  };
+    {
+        .num_tiles = 3,
+        .num_layers = 1,
+        .tile_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2},
+                                                {PLATFORM_TILE_DIM * 3},
+                                                {PLATFORM_TILE_DIM * 2}},
+        .num_tops = 3,
+        .num_layers_tiles = 1,
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3},
+                                               {PLATFORM_TILE_DIM * 4},
+                                               {PLATFORM_TILE_DIM * 3}},
+    },
+    {
+        .num_tiles = 0,
+        .num_layers = 1,
+        .tile_heights = NULL,
+        .num_tops = 3,
+        .num_layers_tiles = 1,
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2},
+                                               {PLATFORM_TILE_DIM * 2},
+                                               {PLATFORM_TILE_DIM * 2}},
+    }};
 
 // platform_t LEVEL_PLATFORMS[NUM_VERTICAL_LEVELS][NUM_PLATFORMS] = {
 //   {
@@ -456,6 +466,7 @@ typedef enum object_type {
   SHOOTING_FARMER_LEFT,
   SHOOTING_FARMER_RIGHT,
   GRASS,
+  MUD,
   BULLET_LEFT,
   BULLET_RIGHT
 } object_type_t;
@@ -512,13 +523,13 @@ object_t objects[] = {
         .velocity = {0, 0},
     },
     {
-      .info = "mud",
-      .color = (color_t){1, 0, 0},
-      .mass = 10,
-      .width = 25,
-      .height = 10,
-      .file_path = "assets/mud_sprite.png",
-      .velocity = {0, 0},
+        .info = "mud",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 25,
+        .height = 10,
+        .file_path = "assets/mud_sprite.png",
+        .velocity = {0, 0},
     },
     {
         .info = "bullet left",
@@ -543,11 +554,8 @@ object_t objects[] = {
 
 };
 
-
 void nothing_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                      double force_const) {}
-
-
 
 void cow_got_hurt(state_t *state, body_t *player) {
   state->hearts--;
@@ -560,7 +568,8 @@ void cow_got_hurt(state_t *state, body_t *player) {
   }
 }
 
-// void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
+// void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void
+// *aux,
 //                         double force_const) {
 //   state_t *state = (state_t *)aux;
 //   if (state->hearts > 0) {
@@ -572,7 +581,8 @@ void cow_got_hurt(state_t *state, body_t *player) {
 //   }
 // }
 
-// void helps_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
+// void helps_user_handler(body_t *body1, body_t *body2, vector_t axis, void
+// *aux,
 //                         double force_const) {
 //   state_t *state = (state_t *)aux;
 //   if (body_is_removed(body2)) {
@@ -585,19 +595,18 @@ void cow_got_hurt(state_t *state, body_t *player) {
 //   body_remove(body2);
 // }
 void bullet_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
-                        double force_const) {
+                    double force_const) {
   state_t *state = (state_t *)aux;
-  
+
   cow_got_hurt(state, body1);
   body_remove(body2);
 }
 
 void grass_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
-                        double force_const) {
+                   double force_const) {
   state_t *state = (state_t *)aux;
   if (state->hearts < state->max_hearts) {
     state->hearts++;
-    
   }
   body_remove(body2);
 }
@@ -650,10 +659,10 @@ void shooting_farmer_collision_handler(body_t *body1, body_t *body2,
   }
 }
 
-//body1 = player
+// body1 = player
 void stationary_farmer_collision_handler(body_t *body1, body_t *body2,
-                                       vector_t axis, void *aux,
-                                       double force_const) {
+                                         vector_t axis, void *aux,
+                                         double force_const) {
   state_t *state = (state_t *)aux;
   object_t object;
   char *info = body_get_info(body2);
@@ -711,45 +720,53 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
   case SPIKES:
     break;
   case STATIONARY_FARMER:
-   create_collision(scene, state->player, body, stationary_farmer_collision_handler, state, 0, NULL);
+    create_collision(scene, state->player, body,
+                     stationary_farmer_collision_handler, state, 0, NULL);
 
     break;
   case SHOOTING_FARMER_LEFT:
-   create_collision(scene, state->player, body, shooting_farmer_collision_handler, state, 0, NULL);
+    create_collision(scene, state->player, body,
+                     shooting_farmer_collision_handler, state, 0, NULL);
     break;
   case SHOOTING_FARMER_RIGHT:
-   create_collision(scene, state->player, body, shooting_farmer_collision_handler, state, 0, NULL);
+    create_collision(scene, state->player, body,
+                     shooting_farmer_collision_handler, state, 0, NULL);
     break;
   case GRASS:
-     create_collision(scene, state->player, body, grass_handler, (void*)state, 0, NULL);
+    create_collision(scene, state->player, body, grass_handler, (void *)state,
+                     0, NULL);
     break;
   case BULLET_LEFT:
-  for (size_t i = 0; i < scene_bodies(state->scene); i++) {
+    for (size_t i = 0; i < scene_bodies(state->scene); i++) {
       body_t *body2 = scene_get_body(state->scene, i);
       char *info = (char *)body_get_info(body2);
-      if (strcmp(info, PLATFORM_TILE_INFO) == 0 || strcmp(info, PLATFORM_TOP_INFO) == 0) {
+      if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
+          strcmp(info, PLATFORM_TOP_INFO) == 0) {
         create_body_destructive_collision(state->scene, body, body2);
       }
     }
-    create_collision(scene, state->player, body, bullet_handler, (void*)state, 0, NULL);
+    create_collision(scene, state->player, body, bullet_handler, (void *)state,
+                     0, NULL);
 
     break;
   case BULLET_RIGHT:
     for (size_t i = 0; i < scene_bodies(state->scene); i++) {
       body_t *body2 = scene_get_body(state->scene, i);
       char *info = (char *)body_get_info(body2);
-      if (strcmp(info, PLATFORM_TILE_INFO) == 0 || strcmp(info, PLATFORM_TOP_INFO) == 0) {
+      if (strcmp(info, PLATFORM_TILE_INFO) == 0 ||
+          strcmp(info, PLATFORM_TOP_INFO) == 0) {
         create_body_destructive_collision(state->scene, body, body2);
       }
     }
-    create_collision(scene, state->player, body, bullet_handler, (void*)state, 0, NULL);
+    create_collision(scene, state->player, body, bullet_handler, (void *)state,
+                     0, NULL);
     break;
   default:
     create_collision(scene, state->player, body, nothing_handler, state, 0,
                      NULL);
     break;
   }
-  
+
   asset_make_image_with_body(object.file_path, body);
   return body;
 }
@@ -766,18 +783,20 @@ void farmer_shoot_bullet(state_t *state) {
     } else if (distance > -SHOOTING_THRESHOLD && distance <= 0 &&
                strcmp(body_get_info(body), "shooting farmer right") == 0) {
       make_object(state, state->scene, center, BULLET_RIGHT);
-    
     }
   }
 }
 
-//plays sound effect when any farmer is near
+// plays sound effect when any farmer is near
 bool is_farmer_near(state_t *state) {
   vector_t player_center = body_get_centroid(state->player);
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *body = scene_get_body(state->scene, i);
     vector_t farmer_center = body_get_centroid(body);
-    if ((fabs(farmer_center.x - player_center.x) < SPEAKING_THRESHOLD) && (strcmp(body_get_info(body), "stationary farmer") == 0 || strcmp(body_get_info(body), "shooting farmer left") == 0 || strcmp(body_get_info(body), "shooting farmer right") == 0)){
+    if ((fabs(farmer_center.x - player_center.x) < SPEAKING_THRESHOLD) &&
+        (strcmp(body_get_info(body), "stationary farmer") == 0 ||
+         strcmp(body_get_info(body), "shooting farmer left") == 0 ||
+         strcmp(body_get_info(body), "shooting farmer right") == 0)) {
       return true;
     }
   }
@@ -801,9 +820,9 @@ void generate_platform(state_t *state, scene_t *scene, double x, size_t index) {
   x_coord = x;
   for (size_t i = 0; i < platform.num_tops; i++) {
     for (size_t j = 0; j < platform.num_layers_tiles; j++) {
-       vector_t upper_left = (vector_t){x_coord, platform.top_heights[i][j]};
+      vector_t upper_left = (vector_t){x_coord, platform.top_heights[i][j]};
       make_platform_tile(state, scene, upper_left, PLATFORM_TOP_PATH,
-                       PLATFORM_TOP_INFO);
+                         PLATFORM_TOP_INFO);
     }
     x_coord = x_coord + PLATFORM_TILE_DIM;
   }
@@ -1070,9 +1089,8 @@ void apply_gravity(state_t *state) {
 bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
 
-  
   sdl_clear();
-  
+
   bool state_now = is_farmer_near(state);
   if (state_now && !(state->in_zone)) {
     Mix_HaltChannel(-1);
@@ -1096,7 +1114,7 @@ bool emscripten_main(state_t *state) {
   }
 
   state->time_since_init += dt;
-  
+
   if (state->is_hurt) {
     state->time_since_hurt += dt;
     if (floor(state->time_since_hurt * 10) == 6) {
@@ -1105,10 +1123,9 @@ bool emscripten_main(state_t *state) {
       } else if (state->prev_key_press == LEFT_ARROW) {
         asset_replace(state->player, COW_LEFT);
       }
-  
+
       state->is_hurt = false;
     }
-    
   }
 
   // check if cow fell off platform
