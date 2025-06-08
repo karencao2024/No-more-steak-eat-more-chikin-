@@ -6,6 +6,7 @@
         "cmath": "c",
         "platform.h": "c",
         "type_traits": "c",
-        "limits": "c"
+        "limits": "c",
+        "time.h": "c"
     }
 }

@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_mixer.h>
 
 #include "asset.h"
 #include "asset_cache.h"
@@ -11,6 +13,10 @@
 #include "forces.h"
 #include "sdl_wrapper.h"
 #include "shape.h"
+
+#define WAV_PATH "assets/MOO!.wav"
+
+Mix_Chunk *wave = NULL;
 
 const vector_t MIN = {0, 0};
 const vector_t MAX = {1000, 500};
@@ -42,6 +48,7 @@ const size_t MAX_LAYERS = 5;
 
 const double SPAWN_TIME = 2;
 const double SHOOTING_THRESHOLD = 100;
+const double SPEAKING_THRESHOLD = 100;
 
 const double RESET_BACK = 50;
 const vector_t START_POS = {COW_WIDTH / 2 + 50, MAX.y / 2};
@@ -54,10 +61,10 @@ const double TEXT_HEIGHT = 40;
 
 const size_t NUM_PLATFORMS = 4;
 
-const size_t NUM_OBJECTS = 5;
+const size_t NUM_OBJECTS = 6;
 const double OBSTACLE_PROBABILITY = 0.4;
-const size_t BULLET_LEFT_INDEX = 5;
-const size_t BULLET_RIGHT_INDEX = 6;
+const size_t BULLET_LEFT_INDEX = 6;
+const size_t BULLET_RIGHT_INDEX = 7;
 const vector_t BULLET_VEL = (vector_t){80, 0};
 
 const double HEART_WIDTH = 30;
@@ -96,6 +103,8 @@ struct state {
   size_t num_scenes;
   scene_t *scene;
   size_t scene_index;
+
+  bool in_zone;
 
   double time_since_init;
 
@@ -458,7 +467,7 @@ object_t objects[] = {
         .mass = 10,
         .width = 30,
         .height = 30,
-        .file_path = "assets/stake_object_sprite.png",
+        .file_path = "assets/stake_obstacle_sprite.png",
         //.handler = nothing_handler,
         .velocity = {0, 0},
     },
@@ -501,6 +510,15 @@ object_t objects[] = {
         .file_path = "assets/health_grass_sprite.png",
         //.handler = nothing_handler,
         .velocity = {0, 0},
+    },
+    {
+      .info = "mud",
+      .color = (color_t){1, 0, 0},
+      .mass = 10,
+      .width = 25,
+      .height = 10,
+      .file_path = "assets/mud_sprite.png",
+      .velocity = {0, 0},
     },
     {
         .info = "bullet left",
@@ -745,14 +763,25 @@ void farmer_shoot_bullet(state_t *state) {
     if (distance < SHOOTING_THRESHOLD && distance >= 0 &&
         strcmp(body_get_info(body), "shooting farmer left") == 0) {
       make_object(state, state->scene, center, BULLET_LEFT);
-     
-
     } else if (distance > -SHOOTING_THRESHOLD && distance <= 0 &&
                strcmp(body_get_info(body), "shooting farmer right") == 0) {
       make_object(state, state->scene, center, BULLET_RIGHT);
     
     }
   }
+}
+
+//plays sound effect when any farmer is near
+bool is_farmer_near(state_t *state) {
+  vector_t player_center = body_get_centroid(state->player);
+  for (size_t i = 0; i < scene_bodies(state->scene); i++) {
+    body_t *body = scene_get_body(state->scene, i);
+    vector_t farmer_center = body_get_centroid(body);
+    if ((fabs(farmer_center.x - player_center.x) < SPEAKING_THRESHOLD) && (strcmp(body_get_info(body), "stationary farmer") == 0 || strcmp(body_get_info(body), "shooting farmer left") == 0 || strcmp(body_get_info(body), "shooting farmer right") == 0)){
+      return true;
+    }
+  }
+  return false;
 }
 
 //** STAGE GENERATION */
@@ -864,9 +893,9 @@ void generate_objects(state_t *state, scene_t *scene, double probability) {
     body_t *body = scene_get_body(scene, i);
     if (strcmp(body_get_info(body), "top") == 0) {
       double random = (double)rand() / RAND_MAX;
-      if (random < probability) {
+      vector_t center = body_get_centroid(body);
+      if (random < probability && center.x > PLATFORM_TILE_DIM * 4) {
         int index = rand() % (NUM_OBJECTS);
-        vector_t center = body_get_centroid(body);
         vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
                                                 objects[index].height / 2};
         body_t *body = make_object(state, scene, object_center, index);
@@ -975,6 +1004,9 @@ state_t *emscripten_init() {
   asset_cache_init();
   sdl_init(MIN, MAX);
   TTF_Init();
+  SDL_Init(SDL_INIT_AUDIO);
+  Mix_OpenAudio(22050, MIX_DEFAULT_FORMAT, 2, 4096);
+  wave = Mix_LoadWAV(WAV_PATH);
   state_t *state = malloc(sizeof(state_t));
   state->on_platform = false;
   state->prev_key_press = RIGHT_ARROW;
@@ -984,6 +1016,7 @@ state_t *emscripten_init() {
   state->hearts = 3;
   state->is_hurt = false;
   state->time_since_hurt = 0;
+  state->in_zone = false;
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
   body_t *background = shape_make_rectangle(MAX.x, MAX.y, 10, PLATFORM_COLOR,
@@ -1039,6 +1072,14 @@ bool emscripten_main(state_t *state) {
 
   
   sdl_clear();
+  
+  bool state_now = is_farmer_near(state);
+  if (state_now && !(state->in_zone)) {
+    Mix_HaltChannel(-1);
+    Mix_PlayChannel(-1, wave, 0);
+  }
+  state->in_zone = state_now;
+
   if (state->hearts == 0) {
     state->current_state = GAME_OVER;
   }
