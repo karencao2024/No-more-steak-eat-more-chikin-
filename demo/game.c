@@ -38,6 +38,7 @@ const double PLATFORM_MASS = 100000;
 const double PLATFORM_TILE_DIM = 30;
 const double PLATFORMS_PER_SCENE = 8;
 const double TILES_PER_PLATFORM = 4;
+const size_t MAX_LAYERS = 5;
 
 const double SPAWN_TIME = 1;
 const double SHOOTING_THRESHOLD = 100;
@@ -141,7 +142,8 @@ typedef struct object {
 
 typedef struct platform {
   size_t num_tiles;
-  double *tile_heights;
+  size_t num_layers;
+  double (*tile_heights)[MAX_LAYERS];
   size_t num_tops;
   double *top_heights;
 } platform_t;
@@ -149,23 +151,27 @@ typedef struct platform {
 //** PLATFORMS */
 platform_t PLATFORMS[] = {
     {.num_tiles = 3,
-     .tile_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
-                                PLATFORM_TILE_DIM * 3},
+      .num_layers = 2,
+     .tile_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 2}, {PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 2},
+                                {PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 3}},
      .num_tops = 3,
      .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 3,
                                PLATFORM_TILE_DIM * 4}},
     {.num_tiles = 0,
+      .num_layers = 1,
      .tile_heights = NULL,
      .num_tops = 3,
      .top_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 3,
                                PLATFORM_TILE_DIM * 3}},
     {.num_tiles = 3,
-     .tile_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 3,
-                                PLATFORM_TILE_DIM * 2},
+      .num_layers = 1,
+     .tile_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2}, {PLATFORM_TILE_DIM * 3},
+                                {PLATFORM_TILE_DIM * 2}},
      .num_tops = 3,
      .top_heights = (double[]){PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 4,
                                PLATFORM_TILE_DIM * 3}},
     {.num_tiles = 0,
+      .num_layers = 1,
      .tile_heights = NULL,
      .num_tops = 3,
      .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
@@ -173,28 +179,63 @@ platform_t PLATFORMS[] = {
 
 // platform_t LEVEL_PLATFORMS[NUM_VERTICAL_LEVELS][NUM_PLATFORMS] = {
 //   {
-//     {.num_tiles = 4, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1}, .num_tops = 4, .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}},
-//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1}, .num_tops = 3, .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}},
-//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1}, .num_tops = 2, .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}},
-//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1}, .num_tops = 3, .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}}
+//     {.num_tiles = 4, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1,
+//     PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1},
+//     .num_tops = 4, .top_heights = (double[]){PLATFORM_TILE_DIM * 2,
+//     PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}},
+//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1,
+//     PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1}, .num_tops = 3,
+//     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
+//     PLATFORM_TILE_DIM * 2}},
+//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1,
+//     PLATFORM_TILE_DIM * 1}, .num_tops = 2, .top_heights =
+//     (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2}},
+//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 1,
+//     PLATFORM_TILE_DIM * 1, PLATFORM_TILE_DIM * 1}, .num_tops = 3,
+//     .top_heights = (double[]){PLATFORM_TILE_DIM * 2, PLATFORM_TILE_DIM * 2,
+//     PLATFORM_TILE_DIM * 2}}
 //   },
 //   {
-//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4}, .num_tops = 3, .top_heights = (double[]){PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5}},
-//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4}, .num_tops = 2, .top_heights = (double[]){PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5}},
-//     {.num_tiles = 4, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4}, .num_tops = 4, .top_heights = (double[]){PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5}},
-//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4}, .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 5}}
+//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4,
+//     PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4}, .num_tops = 3,
+//     .top_heights = (double[]){PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5,
+//     PLATFORM_TILE_DIM * 5}},
+//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4,
+//     PLATFORM_TILE_DIM * 4}, .num_tops = 2, .top_heights =
+//     (double[]){PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5}},
+//     {.num_tiles = 4, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4,
+//     PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4, PLATFORM_TILE_DIM * 4},
+//     .num_tops = 4, .top_heights = (double[]){PLATFORM_TILE_DIM * 5,
+//     PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5, PLATFORM_TILE_DIM * 5}},
+//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 4},
+//     .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 5}}
 //   },
 //   {
-//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 7}, .num_tops = 2, .top_heights = (double[]){PLATFORM_TILE_DIM * 8, PLATFORM_TILE_DIM * 8}},
-//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7}, .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 8}},
-//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 7}, .num_tops = 3, .top_heights = (double[]){PLATFORM_TILE_DIM * 8, PLATFORM_TILE_DIM * 8, PLATFORM_TILE_DIM * 8}},
-//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 7}, .num_tops = 2, .top_heights = (double[]){PLATFORM_TILE_DIM * 8, PLATFORM_TILE_DIM * 8}}
+//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7,
+//     PLATFORM_TILE_DIM * 7}, .num_tops = 2, .top_heights =
+//     (double[]){PLATFORM_TILE_DIM * 8, PLATFORM_TILE_DIM * 8}},
+//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7},
+//     .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 8}},
+//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7,
+//     PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 7}, .num_tops = 3,
+//     .top_heights = (double[]){PLATFORM_TILE_DIM * 8, PLATFORM_TILE_DIM * 8,
+//     PLATFORM_TILE_DIM * 8}},
+//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 7,
+//     PLATFORM_TILE_DIM * 7}, .num_tops = 2, .top_heights =
+//     (double[]){PLATFORM_TILE_DIM * 8, PLATFORM_TILE_DIM * 8}}
 //   },
 //   {
-//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10}, .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 11}},
-//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10, PLATFORM_TILE_DIM * 10}, .num_tops = 2, .top_heights = (double[]){PLATFORM_TILE_DIM * 11, PLATFORM_TILE_DIM * 11}},
-//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10}, .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 11}},
-//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10, PLATFORM_TILE_DIM * 10, PLATFORM_TILE_DIM * 10}, .num_tops = 3, .top_heights = (double[]){PLATFORM_TILE_DIM * 11, PLATFORM_TILE_DIM * 11, PLATFORM_TILE_DIM * 11}}
+//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10},
+//     .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 11}},
+//     {.num_tiles = 2, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10,
+//     PLATFORM_TILE_DIM * 10}, .num_tops = 2, .top_heights =
+//     (double[]){PLATFORM_TILE_DIM * 11, PLATFORM_TILE_DIM * 11}},
+//     {.num_tiles = 1, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10},
+//     .num_tops = 1, .top_heights = (double[]){PLATFORM_TILE_DIM * 11}},
+//     {.num_tiles = 3, .tile_heights = (double[]){PLATFORM_TILE_DIM * 10,
+//     PLATFORM_TILE_DIM * 10, PLATFORM_TILE_DIM * 10}, .num_tops = 3,
+//     .top_heights = (double[]){PLATFORM_TILE_DIM * 11, PLATFORM_TILE_DIM * 11,
+//     PLATFORM_TILE_DIM * 11}}
 //   }
 // };
 
@@ -514,7 +555,7 @@ void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
 void helps_user_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                         double force_const) {
   state_t *state = (state_t *)aux;
-  if (body_is_removed(body2)){
+  if (body_is_removed(body2)) {
     return;
   }
   if (state->hearts < state->max_hearts) {
@@ -692,9 +733,11 @@ void generate_platform(state_t *state, scene_t *scene, double x, size_t index) {
   double x_coord = x;
   platform_t platform = PLATFORMS[index];
   for (size_t i = 0; i < platform.num_tiles; i++) {
-    vector_t upper_left = (vector_t){x_coord, platform.tile_heights[i]};
-    make_platform_tile(state, scene, upper_left, PLATFORM_TILE_PATH,
+    for (size_t j = 0; j < platform.num_layers; j++) {
+      vector_t upper_left = (vector_t){x_coord, platform.tile_heights[i][j]};
+      make_platform_tile(state, scene, upper_left, PLATFORM_TILE_PATH,
                        PLATFORM_TILE_INFO);
+    }
     x_coord = x_coord + PLATFORM_TILE_DIM;
   }
 
@@ -718,58 +761,60 @@ scene_t *generate_scene(state_t *state) {
     x = x + TILES_PER_PLATFORM * PLATFORM_TILE_DIM;
   }
   return game_scene;
-//   double scene_width = TILES_PER_PLATFORM * PLATFORM_TILE_DIM * PLATFORMS_PER_SCENE;
-//   double platform_spacing = scene_width / PLATFORMS_PER_SCENE;
-//   for (size_t level = 0; level < NUM_VERTICAL_LEVELS; level++){
-//     double x = 0;
-//     for (size_t i = 0; i < PLATFORMS_PER_SCENE; i++){
-//       size_t platform_index;
-//       if (level == 0){
-//         int platform_index;
-//         if (rand() % 2 == 0){
-//           platform_index = 0;
-//         }
-//         else{
-//           platform_index = 1;
-//         }
-//       }
-//       else if(level == 1){
-//         platform_index = rand() % NUM_PLATFORMS;
-//       }
-//       else{
-//         int platform_index;
-//         if (rand() % 2 == 0){
-//           platform_index = 1;
-//         }
-//         else{
-//           platform_index = 3;
-//         }
-//       }
-//       generate_platform_at_level(state, game_scene, x, level, platform_index);
-//       x += platform_spacing;
-//     }
-//   }
-//   return game_scene;
-// }
+  //   double scene_width = TILES_PER_PLATFORM * PLATFORM_TILE_DIM *
+  //   PLATFORMS_PER_SCENE; double platform_spacing = scene_width /
+  //   PLATFORMS_PER_SCENE; for (size_t level = 0; level < NUM_VERTICAL_LEVELS;
+  //   level++){
+  //     double x = 0;
+  //     for (size_t i = 0; i < PLATFORMS_PER_SCENE; i++){
+  //       size_t platform_index;
+  //       if (level == 0){
+  //         int platform_index;
+  //         if (rand() % 2 == 0){
+  //           platform_index = 0;
+  //         }
+  //         else{
+  //           platform_index = 1;
+  //         }
+  //       }
+  //       else if(level == 1){
+  //         platform_index = rand() % NUM_PLATFORMS;
+  //       }
+  //       else{
+  //         int platform_index;
+  //         if (rand() % 2 == 0){
+  //           platform_index = 1;
+  //         }
+  //         else{
+  //           platform_index = 3;
+  //         }
+  //       }
+  //       generate_platform_at_level(state, game_scene, x, level,
+  //       platform_index); x += platform_spacing;
+  //     }
+  //   }
+  //   return game_scene;
+  // }
 
-// void generate_platform_at_level(state_t *state, scene_t *scene, double x, size_t level, size_t platform_index){
-//   if (level >= NUM_VERTICAL_LEVELS || platform_index >= NUM_PLATFORMS){
-//     return;
-//   }
-//   double x_coord = x;
-//   platform_t platform = LEVEL_PLATFORMS[level][platform_index];
+  // void generate_platform_at_level(state_t *state, scene_t *scene, double x,
+  // size_t level, size_t platform_index){
+  //   if (level >= NUM_VERTICAL_LEVELS || platform_index >= NUM_PLATFORMS){
+  //     return;
+  //   }
+  //   double x_coord = x;
+  //   platform_t platform = LEVEL_PLATFORMS[level][platform_index];
 
-//   for (size_t i = 0; i < platform.num_tiles; i++){
-//     vector_t upper_left = (vector_t){x_coord, platform.tile_heights[i]};
-//     make_platform_tile(state, scene, upper_left, PLATFORM_TILE_PATH, PLATFORM_TILE_INFO);
-//     x_coord += PLATFORM_TILE_DIM;
-//   }
-//   x_coord = x;
-//   for (size_t i = 0; i < platform.num_tops; i++){
-//     vector_t upper_left = (vector_t){x_coord, platform.top_heights[i]};
-//     make_platform_tile(state, scene, upper_left, PLATFORM_TOP_PATH, PLATFORM_TOP_INFO);
-//     x_coord += PLATFORM_TILE_DIM;
-//   }
+  //   for (size_t i = 0; i < platform.num_tiles; i++){
+  //     vector_t upper_left = (vector_t){x_coord, platform.tile_heights[i]};
+  //     make_platform_tile(state, scene, upper_left, PLATFORM_TILE_PATH,
+  //     PLATFORM_TILE_INFO); x_coord += PLATFORM_TILE_DIM;
+  //   }
+  //   x_coord = x;
+  //   for (size_t i = 0; i < platform.num_tops; i++){
+  //     vector_t upper_left = (vector_t){x_coord, platform.top_heights[i]};
+  //     make_platform_tile(state, scene, upper_left, PLATFORM_TOP_PATH,
+  //     PLATFORM_TOP_INFO); x_coord += PLATFORM_TILE_DIM;
+  //   }
 }
 
 void load_platform_assets(scene_t *scene) {
@@ -801,7 +846,8 @@ void generate_objects(state_t *state, scene_t *scene, double probability) {
 }
 
 list_t *generate_random_scenes(state_t *state) {
-  list_t *all_scenes = list_init(NUM_RANDOM_SCENES, NULL); //should it be NULL? also make 5 a constant
+  list_t *all_scenes = list_init(
+      NUM_RANDOM_SCENES, NULL); // should it be NULL? also make 5 a constant
   for (size_t i = 0; i < NUM_RANDOM_SCENES; i++) {
     scene_t *scene = generate_scene(state);
     list_add(all_scenes, scene);
@@ -926,7 +972,6 @@ state_t *emscripten_init() {
   load_platform_assets(state->scene);
   generate_objects(state, state->scene, OBSTACLE_PROBABILITY);
 
-
   // make_ground(state);
   // generate_scene(state);
 
@@ -993,16 +1038,14 @@ bool emscripten_main(state_t *state) {
       generate_objects(state, state->scene, OBSTACLE_PROBABILITY);
       state->on_platform = true;
       body_set_centroid(state->player,
-                      (vector_t){MIN.x, body_get_centroid(state->player).y});
+                        (vector_t){MIN.x, body_get_centroid(state->player).y});
       handle_platform_collisions(state->player, state->scene);
       state->scene_index++;
-
-
     }
   }
 
   render_health_bar(state);
-  
+
   if (state->current_state == GAME_OVER) {
     render_game_over(state);
   }
