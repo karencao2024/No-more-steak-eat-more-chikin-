@@ -14,7 +14,7 @@
 #include "sdl_wrapper.h"
 #include "shape.h"
 
-#define WAV_PATH "assets/MOO!.wav"
+#define WAV_PATH "assets/moo_sound_effect.wav"
 
 Mix_Chunk *wave = NULL;
 
@@ -99,7 +99,7 @@ const char *BAR_HEARTS_PATH = "assets/health_bar_sprite.png";
 const char *GAME_OVER_LOSE_BACKGROUND_PATH = "assets/game_over_piskel.png";
 const char *GAME_OVER_WIN_BACKGROUND_PATH = "assets/game_over_piskel.png";
 
-typedef enum game_state { PLAYING, GAME_OVER_LOSE, GAME_OVER_WIN} game_state_t;
+typedef enum game_state { PLAYING, GAME_OVER_LOSE, GAME_OVER_WIN } game_state_t;
 
 struct state {
   body_t *player;
@@ -385,7 +385,8 @@ void restart_game(state_t *state) {
 
 // render game over screen
 void render_game_over(state_t *state) {
-  asset_make_image_with_body(GAME_OVER_LOSE_BACKGROUND_PATH, state->game_over_body);
+  asset_make_image_with_body(GAME_OVER_LOSE_BACKGROUND_PATH,
+                             state->game_over_body);
 
   char final_time[64];
   sprintf(final_time, "Final Time: %d seconds", (int)(state->time_since_init));
@@ -402,11 +403,12 @@ void render_game_over(state_t *state) {
 }
 
 void render_game_over_win(state_t *state) {
-  asset_make_image_with_body(GAME_OVER_WIN_BACKGROUND_PATH, state->game_over_body);
+  asset_make_image_with_body(GAME_OVER_WIN_BACKGROUND_PATH,
+                             state->game_over_body);
 
   char final_time[64];
   sprintf(final_time, "Final Time: %d seconds", (int)(state->time_since_init));
-  
+
   char min_time[64];
   sprintf(min_time, "Fastest Time: %d seconds", (int)(state->min_time));
 
@@ -416,14 +418,14 @@ void render_game_over_win(state_t *state) {
   SDL_Rect *min_rect = sdl_get_rect(CENTER.x - 100, CENTER.y - 100, 200, 40);
   sdl_render_text(state->font, min_time, SDL_FONT_COLOR, min_rect);
 
-  char game_over_msg[] = "You WON! Press R to Restart or Q to Quit or Reload the page for a new setup!";
+  char game_over_msg[] = "You WON! Press R to Restart or Q to Quit or Reload "
+                         "the page for a new setup!";
   SDL_Rect *msg_rect = sdl_get_rect(CENTER.x - 300, CENTER.y, 800, 40);
   sdl_render_text(state->font, game_over_msg, SDL_FONT_COLOR, msg_rect);
 
   free(time_rect);
   free(msg_rect);
 }
-
 
 void make_platform_tile(state_t *state, scene_t *scene, vector_t upper_left,
                         const char *file_path, const char *platform_info) {
@@ -966,7 +968,8 @@ list_t *generate_random_scenes(state_t *state) {
 //** KEY HANDLING */
 void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   // game over keys
-  if (state->current_state == GAME_OVER_LOSE || state->current_state == GAME_OVER_WIN) {
+  if (state->current_state == GAME_OVER_LOSE ||
+      state->current_state == GAME_OVER_WIN) {
     if (type == KEY_PRESSED) {
       switch (key) {
       case 'r':
@@ -1075,7 +1078,8 @@ state_t *emscripten_init() {
 
   body_t *cow = shape_make_rectangle(COW_WIDTH, COW_HEIGHT, COW_MASS, COW_COLOR,
                                      START_POS, (void *)PLAYER_INFO);
-  body_t *wife = shape_make_rectangle(COW_WIDTH, COW_HEIGHT, COW_MASS, COW_COLOR, WIFE_POS, (void *)WIFE_INFO);
+  body_t *wife = shape_make_rectangle(COW_WIDTH, COW_HEIGHT, COW_MASS,
+                                      COW_COLOR, WIFE_POS, (void *)WIFE_INFO);
   state->player = cow;
   state->wife = wife;
   state->all_scenes = generate_random_scenes(state);
@@ -1176,15 +1180,15 @@ bool emscripten_main(state_t *state) {
     farmer_shoot_bullet(state);
   }
 
-  //add the wife cow to the last scene
+  // add the wife cow to the last scene
   if ((state->scene_index) == state->num_scenes) {
-      scene_add_body(state->scene, state->wife);
-      if (find_collision(state->player, state->wife).collided) {
-        state->current_state = GAME_OVER_WIN;
-        if (state->time_since_init < state->min_time) {
-          state->min_time = state->time_since_init;
-        }
+    scene_add_body(state->scene, state->wife);
+    if (find_collision(state->player, state->wife).collided) {
+      state->current_state = GAME_OVER_WIN;
+      if (state->time_since_init < state->min_time) {
+        state->min_time = state->time_since_init;
       }
+    }
   }
 
   if (state->current_state == GAME_OVER_WIN) {
@@ -1217,8 +1221,7 @@ bool emscripten_main(state_t *state) {
 
   if (state->current_state == GAME_OVER_LOSE) {
     render_game_over(state);
-  }
-  else if (state->current_state == GAME_OVER_WIN) {
+  } else if (state->current_state == GAME_OVER_WIN) {
     render_game_over_win(state);
   }
 
