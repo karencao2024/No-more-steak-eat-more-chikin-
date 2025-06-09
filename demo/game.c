@@ -1128,18 +1128,17 @@ state_t *emscripten_init() {
 
 // applies gravity to player only if not on platform
 void apply_gravity(state_t *state) {
-  if (body_get_centroid(state->player).x > MIN.x + 10) {
+  if (body_get_centroid(state->player).x > MIN.x + 10 && body_get_centroid(state->player).x < MAX.x - 10) {
     if (!state->on_platform) {
       vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
       body_add_force(state->player, gravity);
     } else {
       vector_t new_center = {.x = body_get_centroid(state->player).x,
-                           .y = state->current_height};
+                             .y = state->current_height};
       body_set_centroid(state->player, new_center);
       body_reset_y_vel(state->player);
     }
   }
-  
 }
 
 bool emscripten_main(state_t *state) {
