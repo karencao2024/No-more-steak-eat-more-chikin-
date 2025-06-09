@@ -42,7 +42,7 @@ const char *PLATFORM_TILE_INFO = "tile";
 const char *PLATFORM_TOP_INFO = "top";
 const color_t PLATFORM_COLOR = (color_t){1, 0, 0}; // red
 const double PLATFORM_MASS = 100000;
-const double PLATFORM_TILE_DIM = 30;
+const double PLATFORM_TILE_DIM = 34;
 const double PLATFORMS_PER_SCENE = 8;
 const double TILES_PER_PLATFORM = 4;
 const size_t MAX_LAYERS = 5;
@@ -243,8 +243,6 @@ platform_t PLATFORMS[] = {
                                                {PLATFORM_TILE_DIM * 1},
                                                {PLATFORM_TILE_DIM * 1}},
     }};
-
-
 
 // body1 is the player
 void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
@@ -558,39 +556,53 @@ void cow_got_hurt(state_t *state, body_t *player) {
   }
 }
 
-void hurting_object_collision_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
-                    double force_const) {
+void hurting_object_collision_handler(body_t *body1, body_t *body2,
+                                      vector_t axis, void *aux,
+                                      double force_const) {
+  
   state_t *state = (state_t *)aux;
+  if (state->is_hurt) {
+    return;
+  }
+
   char *info = body_get_info(body2);
   
-  if ((strcmp(info, objects[SPIKES].info) == 0 || strcmp(info, objects[GROUND_SPIKE].info) == 0)) {
+
+  if ((strcmp(info, objects[SPIKES].info) == 0 ||
+       strcmp(info, objects[GROUND_SPIKE].info) == 0)) {
     cow_got_hurt(state, body1);
-  } else if (axis.y >= 0 && strcmp(info, objects[STATIONARY_FARMER].info) == 0) {
+  } else if (axis.y >= 0 &&
+             strcmp(info, objects[STATIONARY_FARMER].info) == 0) {
     cow_got_hurt(state, body1);
   }
 
   if (axis.y < 0) {
-    if (strcmp(info, objects[STATIONARY_FARMER].info) == 0 || strcmp(info, objects[SHOOTING_FARMER_LEFT].info) == 0 || strcmp(info, objects[SHOOTING_FARMER_RIGHT].info) == 0) {
+    if (strcmp(info, objects[STATIONARY_FARMER].info) == 0 ||
+        strcmp(info, objects[SHOOTING_FARMER_LEFT].info) == 0 ||
+        strcmp(info, objects[SHOOTING_FARMER_RIGHT].info) == 0) {
       body_reset_y_vel(body1);
       body_add_impulse(body1, PLAYER_JUMP_IMPULSE);
       vector_t new_centroid = {.x = body_get_centroid(body1).x,
-                              .y = body_get_centroid(body2).y +
+                               .y = body_get_centroid(body2).y +
                                     PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
-      body_set_centroid(body1, new_centroid); 
+      body_set_centroid(body1, new_centroid);
       state->on_platform = false;
       state->current_height = new_centroid.y;
       state->jump_count = 2;
-
+      
       body_remove(body2);
-    } else if (strcmp(info, objects[SPIKES].info) == 0 || strcmp(info, objects[GROUND_SPIKE].info) == 0) {
+
+
+    } else if (strcmp(info, objects[SPIKES].info) == 0 ||
+               strcmp(info, objects[GROUND_SPIKE].info) == 0) {
       body_reset_y_vel(body1);
       vector_t new_centroid = {.x = body_get_centroid(body1).x,
-                              .y = body_get_centroid(body2).y +
+                               .y = body_get_centroid(body2).y +
                                     PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
-      body_set_centroid(body1, new_centroid); 
+      body_set_centroid(body1, new_centroid);
     }
   } else if (axis.y > 0) {
-    
+
     body_reset_y_vel(body1);
     vector_t new_centroid = {.x = body_get_centroid(body1).x,
                              .y = body_get_centroid(body2).y -
@@ -610,7 +622,7 @@ void hurting_object_collision_handler(body_t *body1, body_t *body2, vector_t axi
                                   PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
                              .y = body_get_centroid(body1).y};
     body_set_centroid(body1, new_centroid);
-  }                   
+  }
 }
 
 void bullet_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
@@ -637,7 +649,6 @@ void mud_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
   body_remove(body2);
 }
 
-
 body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
                     object_type_t obj_idx) {
   object_t object = objects[obj_idx];
@@ -648,8 +659,8 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
   scene_add_body(scene, body);
   switch (obj_idx) {
   case SPIKES:
-    create_collision(scene, state->player, body, hurting_object_collision_handler, (void *)state, 0,
-                     NULL);
+    create_collision(scene, state->player, body,
+                     hurting_object_collision_handler, (void *)state, 0, NULL);
     break;
     break;
   case STATIONARY_FARMER:
@@ -674,8 +685,8 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
                      NULL);
     break;
   case GROUND_SPIKE:
-      create_collision(scene, state->player, body, hurting_object_collision_handler, (void *)state, 0,
-                     NULL);
+    create_collision(scene, state->player, body,
+                     hurting_object_collision_handler, (void *)state, 0, NULL);
     break;
   case BULLET_LEFT:
     for (size_t i = 0; i < scene_bodies(state->scene); i++) {
@@ -821,8 +832,7 @@ void generate_objects(state_t *state, scene_t *scene, double probability) {
       vector_t object_center = {center.x,
                                 center.y + PLATFORM_TILE_DIM / 2 +
                                     objects[GROUND_SPIKE_INDEX].height / 2};
-      body_t *spike =
-          make_object(state, scene, object_center, GROUND_SPIKE_INDEX);
+      make_object(state, scene, object_center, GROUND_SPIKE_INDEX);
     }
   }
 }
@@ -966,7 +976,7 @@ state_t *emscripten_init() {
   state->all_scenes = generate_random_scenes(state);
   state->scene = list_get(state->all_scenes, 0);
   state->num_scenes = (rand() % NUM_GAME_SCENES) + 1;
-  printf("Number of scenes to go through: %d \n", state->num_scenes);
+  printf("Number of scenes to go through: %zu \n", state->num_scenes);
   state->scene_index = 1;
 
   scene_add_body(state->scene, cow);
@@ -1124,6 +1134,7 @@ bool emscripten_main(state_t *state) {
     render_game_over_win(state);
   }
 
+
   list_t *assets = asset_get_asset_list();
   for (size_t i = 0; i < list_size(assets); i++) {
     asset_t *asset = list_get(assets, i);
@@ -1150,7 +1161,7 @@ bool emscripten_main(state_t *state) {
     }
   }
 
-  //clock
+  // clock
   char clock[32];
   sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
   sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect1);
@@ -1162,9 +1173,9 @@ bool emscripten_main(state_t *state) {
 
   // health bar
   render_health_bar(state);
-
-  sdl_show();
   scene_tick(state->scene, dt);
+  sdl_show();
+  
   state->time_since_init += dt;
   return false;
 }
