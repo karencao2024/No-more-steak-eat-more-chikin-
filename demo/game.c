@@ -158,7 +158,6 @@ typedef struct object {
   double width;
   double height;
   char *file_path;
-  // collision_handler_t handler;
   vector_t velocity;
 } object_t;
 
@@ -244,6 +243,8 @@ platform_t PLATFORMS[] = {
                                                {PLATFORM_TILE_DIM * 1},
                                                {PLATFORM_TILE_DIM * 1}},
     }};
+
+
 
 // body1 is the player
 void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
@@ -469,7 +470,6 @@ object_t objects[] = {
         .width = 30,
         .height = 30,
         .file_path = "assets/stake_obstacle_sprite.png",
-        //.handler = nothing_handler,
         .velocity = {0, 0},
     },
     {
@@ -479,7 +479,6 @@ object_t objects[] = {
         .width = 30,
         .height = 45,
         .file_path = "assets/farmer_stake_sprite_flipped.png",
-        //.handler = nothing_handler,
         .velocity = {0, 0},
     },
     {
@@ -489,7 +488,6 @@ object_t objects[] = {
         .width = 30,
         .height = 45,
         .file_path = "assets/farmer_shooting_sprite_flipped.png",
-        //.handler = platform_collision_handler,
         .velocity = {0, 0},
     },
     {
@@ -499,7 +497,6 @@ object_t objects[] = {
         .width = 30,
         .height = 45,
         .file_path = "assets/farmer_shooting_sprite.png",
-        //.handler = platform_collision_handler,
         .velocity = {0, 0},
     },
     {
@@ -509,7 +506,6 @@ object_t objects[] = {
         .width = 20,
         .height = 20,
         .file_path = "assets/health_grass_sprite.png",
-        //.handler = nothing_handler,
         .velocity = {0, 0},
     },
     {
@@ -537,7 +533,6 @@ object_t objects[] = {
         .width = 15,
         .height = 10,
         .file_path = "assets/bullet_sprite_flipped.png",
-        //.handler = nothing_handler,
         .velocity = {-80, 0},
     },
     {
@@ -547,14 +542,10 @@ object_t objects[] = {
         .width = 15,
         .height = 10,
         .file_path = "assets/bullet_sprite.png",
-        //.handler = nothing_handler,
         .velocity = {80, 0},
     }
 
 };
-
-void nothing_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
-                     double force_const) {}
 
 void cow_got_hurt(state_t *state, body_t *player) {
   state->hearts--;
@@ -565,6 +556,61 @@ void cow_got_hurt(state_t *state, body_t *player) {
   } else if (state->prev_key_press == LEFT_ARROW) {
     asset_replace(player, COW_LEFT_HURT);
   }
+}
+
+void hurting_object_collision_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
+                    double force_const) {
+  state_t *state = (state_t *)aux;
+  char *info = body_get_info(body2);
+  
+  if ((strcmp(info, objects[SPIKES].info) == 0 || strcmp(info, objects[GROUND_SPIKE].info) == 0)) {
+    cow_got_hurt(state, body1);
+  } else if (axis.y >= 0 && strcmp(info, objects[STATIONARY_FARMER].info) == 0) {
+    cow_got_hurt(state, body1);
+  }
+
+  if (axis.y < 0) {
+    if (strcmp(info, objects[STATIONARY_FARMER].info) == 0 || strcmp(info, objects[SHOOTING_FARMER_LEFT].info) == 0 || strcmp(info, objects[SHOOTING_FARMER_RIGHT].info) == 0) {
+      body_reset_y_vel(body1);
+      body_add_impulse(body1, PLAYER_JUMP_IMPULSE);
+      vector_t new_centroid = {.x = body_get_centroid(body1).x,
+                              .y = body_get_centroid(body2).y +
+                                    PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
+      body_set_centroid(body1, new_centroid); 
+      state->on_platform = false;
+      state->current_height = new_centroid.y;
+      state->jump_count = 2;
+
+      body_remove(body2);
+    } else if (strcmp(info, objects[SPIKES].info) == 0 || strcmp(info, objects[GROUND_SPIKE].info) == 0) {
+      body_reset_y_vel(body1);
+      vector_t new_centroid = {.x = body_get_centroid(body1).x,
+                              .y = body_get_centroid(body2).y +
+                                    PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
+      body_set_centroid(body1, new_centroid); 
+    }
+  } else if (axis.y > 0) {
+    
+    body_reset_y_vel(body1);
+    vector_t new_centroid = {.x = body_get_centroid(body1).x,
+                             .y = body_get_centroid(body2).y -
+                                  (PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2)};
+    body_set_centroid(body1, new_centroid);
+
+  } else if (axis.x > 0) {
+    body_reset_x_vel(body1);
+    vector_t new_centroid = {.x = body_get_centroid(body2).x -
+                                  (PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2),
+                             .y = body_get_centroid(body1).y};
+    body_set_centroid(body1, new_centroid);
+
+  } else if (axis.x < 0) {
+    body_reset_x_vel(body1);
+    vector_t new_centroid = {.x = body_get_centroid(body2).x +
+                                  PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
+                             .y = body_get_centroid(body1).y};
+    body_set_centroid(body1, new_centroid);
+  }                   
 }
 
 void bullet_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
@@ -591,103 +637,6 @@ void mud_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
   body_remove(body2);
 }
 
-// body1 is the player
-void shooting_farmer_collision_handler(body_t *body1, body_t *body2,
-                                       vector_t axis, void *aux,
-                                       double force_const) {
-  state_t *state = (state_t *)aux;
-  object_t object;
-  char *info = body_get_info(body2);
-  if (strcmp(info, objects[SHOOTING_FARMER_LEFT].info) == 0) {
-    object = objects[SHOOTING_FARMER_LEFT];
-  } else {
-    object = objects[SHOOTING_FARMER_RIGHT];
-  }
-
-  if (axis.y < 0) {
-    body_reset_y_vel(body1);
-    body_add_impulse(body1, PLAYER_JUMP_IMPULSE);
-    vector_t new_centroid = {.x = body_get_centroid(body1).x,
-                             .y = body_get_centroid(body2).y +
-                                  PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
-    body_set_centroid(body1, new_centroid); // ! maybe take out these functions
-    state->on_platform = false;
-    state->current_height = new_centroid.y;
-    state->jump_count = 2;
-
-    body_remove(body2);
-  } else if (axis.y > 0) {
-    body_reset_y_vel(body1);
-    vector_t new_centroid = {.x = body_get_centroid(body1).x,
-                             .y = body_get_centroid(body2).y -
-                                  (PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2)};
-    body_set_centroid(body1, new_centroid);
-
-  } else if (axis.x > 0) {
-    body_reset_x_vel(body1);
-    vector_t new_centroid = {.x = body_get_centroid(body2).x -
-                                  (PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2),
-                             .y = body_get_centroid(body1).y};
-    body_set_centroid(body1, new_centroid);
-
-  } else if (axis.x < 0) {
-    body_reset_x_vel(body1);
-    vector_t new_centroid = {.x = body_get_centroid(body2).x +
-                                  PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
-                             .y = body_get_centroid(body1).y};
-    body_set_centroid(body1, new_centroid);
-  }
-}
-
-// body1 = player
-void stationary_farmer_collision_handler(body_t *body1, body_t *body2,
-                                         vector_t axis, void *aux,
-                                         double force_const) {
-  state_t *state = (state_t *)aux;
-  object_t object;
-  char *info = body_get_info(body2);
-  if (strcmp(info, objects[SHOOTING_FARMER_LEFT].info) == 0) {
-    object = objects[SHOOTING_FARMER_LEFT];
-  } else {
-    object = objects[SHOOTING_FARMER_RIGHT];
-  }
-
-  if (axis.y < 0) {
-    body_reset_y_vel(body1);
-    body_add_impulse(body1, PLAYER_JUMP_IMPULSE);
-    vector_t new_centroid = {.x = body_get_centroid(body1).x,
-                             .y = body_get_centroid(body2).y +
-                                  PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2};
-    body_set_centroid(body1, new_centroid); // ! maybe take out these functions
-    state->on_platform = false;
-    state->current_height = new_centroid.y;
-    state->jump_count = 2;
-
-    body_remove(body2);
-  } else if (axis.y > 0) {
-    body_reset_y_vel(body1);
-    vector_t new_centroid = {.x = body_get_centroid(body1).x,
-                             .y = body_get_centroid(body2).y -
-                                  (PLATFORM_TILE_DIM / 2 + COW_HEIGHT / 2)};
-    body_set_centroid(body1, new_centroid);
-
-  } else if (axis.x > 0) {
-    body_reset_x_vel(body1);
-    cow_got_hurt(state, body1);
-    vector_t new_centroid = {.x = body_get_centroid(body2).x -
-                                  (PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2),
-                             .y = body_get_centroid(body1).y};
-    body_set_centroid(body1, new_centroid);
-
-  } else if (axis.x < 0) {
-    body_reset_x_vel(body1);
-    cow_got_hurt(state, body1);
-    vector_t new_centroid = {.x = body_get_centroid(body2).x +
-                                  PLATFORM_TILE_DIM / 2 + COW_WIDTH / 2,
-                             .y = body_get_centroid(body1).y};
-    body_set_centroid(body1, new_centroid);
-  }
-}
 
 body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
                     object_type_t obj_idx) {
@@ -699,19 +648,22 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
   scene_add_body(scene, body);
   switch (obj_idx) {
   case SPIKES:
+    create_collision(scene, state->player, body, hurting_object_collision_handler, (void *)state, 0,
+                     NULL);
+    break;
     break;
   case STATIONARY_FARMER:
     create_collision(scene, state->player, body,
-                     stationary_farmer_collision_handler, state, 0, NULL);
+                     hurting_object_collision_handler, state, 0, NULL);
 
     break;
   case SHOOTING_FARMER_LEFT:
     create_collision(scene, state->player, body,
-                     shooting_farmer_collision_handler, state, 0, NULL);
+                     hurting_object_collision_handler, state, 0, NULL);
     break;
   case SHOOTING_FARMER_RIGHT:
     create_collision(scene, state->player, body,
-                     shooting_farmer_collision_handler, state, 0, NULL);
+                     hurting_object_collision_handler, state, 0, NULL);
     break;
   case GRASS:
     create_collision(scene, state->player, body, grass_handler, (void *)state,
@@ -719,6 +671,10 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
     break;
   case MUD:
     create_collision(scene, state->player, body, mud_handler, (void *)state, 0,
+                     NULL);
+    break;
+  case GROUND_SPIKE:
+      create_collision(scene, state->player, body, hurting_object_collision_handler, (void *)state, 0,
                      NULL);
     break;
   case BULLET_LEFT:
@@ -745,10 +701,6 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
     }
     create_collision(scene, state->player, body, bullet_handler, (void *)state,
                      0, NULL);
-    break;
-  default:
-    create_collision(scene, state->player, body, nothing_handler, state, 0,
-                     NULL);
     break;
   }
 
