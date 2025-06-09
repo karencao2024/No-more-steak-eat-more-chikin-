@@ -79,7 +79,7 @@ const vector_t HEALTH_BAR_POSITION = {10, 450};
 const color_t COLOR_WHITE = {1.0, 1.0, 1.0};
 
 const size_t NUM_RANDOM_SCENES = 5;
-const size_t NUM_GAME_SCENES = 1;
+const size_t NUM_GAME_SCENES = 5;
 
 const size_t NUM_VERTICAL_LEVELS = 4;
 const double LEVEL_HEIGHT_SPACING = PLATFORM_TILE_DIM * 3;
@@ -350,7 +350,7 @@ void restart_game(state_t *state) {
   state->scene = list_get(state->all_scenes, 0);
 }
 
-// render game over screen
+// render game over screen for losing
 void render_game_over(state_t *state) {
   SDL_Texture *texture = sdl_get_image_texture(GAME_OVER_LOSE_BACKGROUND_PATH);
   SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
@@ -358,18 +358,10 @@ void render_game_over(state_t *state) {
 
   if (!state->has_printed) {
     char final_time[64];
-    sprintf(final_time, "Final Time: %d seconds \n", (int)(state->time_since_init));
-
+    sprintf(final_time, "Final Time: %d seconds \n",
+            (int)(state->time_since_init));
     printf(final_time);
-    //SDL_Rect *time_rect = sdl_get_rect(CENTER.x + 150, CENTER.y + 200, 200, 40);
-    //sdl_render_text(state->font, final_time, SDL_FONT_COLOR, time_rect);
-
     printf("You LOST! Press R to Restart or Q to Quit! \n");
-    //SDL_Rect *msg_rect = sdl_get_rect(CENTER.x + 100, CENTER.y + 300, 400, 40);
-    //sdl_render_text(state->font, game_over_msg, SDL_FONT_COLOR, msg_rect);
-
-    //free(time_rect);
-    //free(msg_rect);
     state->has_printed = true;
   }
 }
@@ -378,23 +370,21 @@ void render_game_over_win(state_t *state) {
   SDL_Texture *texture = sdl_get_image_texture(GAME_OVER_WIN_BACKGROUND_PATH);
   SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
   sdl_render_image(texture, window);
-
   if (!state->has_printed) {
     char final_time[64];
-    sprintf(final_time, "Final Time: %d seconds \n", (int)(state->time_since_init));
+    sprintf(final_time, "Final Time: %d seconds \n",
+            (int)(state->time_since_init));
     printf(final_time);
-
     char min_time[64];
     sprintf(min_time, "Fastest Time: %d seconds \n", (int)(state->min_time));
     printf(min_time);
-
     printf("You WON! Press R to Restart or Q to Quit or Reload "
-                         "the page for a new setup! \n");
+           "the page for a new setup! \n");
     state->has_printed = true;
-    
   }
 }
 
+// makes a platform tile in the game
 void make_platform_tile(state_t *state, scene_t *scene, vector_t upper_left,
                         const char *file_path, const char *platform_info) {
   vector_t center = {.x = upper_left.x + PLATFORM_TILE_DIM / 2,
@@ -405,7 +395,6 @@ void make_platform_tile(state_t *state, scene_t *scene, vector_t upper_left,
   scene_add_body(scene, platform);
   create_collision(scene, state->player, platform, platform_collision_handler,
                    state, 0, NULL);
-  // asset_make_image_with_body(file_path, platform);
 }
 
 // makes the ground of the game
@@ -578,32 +567,6 @@ void cow_got_hurt(state_t *state, body_t *player) {
   }
 }
 
-// void kills_user_handler(body_t *body1, body_t *body2, vector_t axis, void
-// *aux,
-//                         double force_const) {
-//   state_t *state = (state_t *)aux;
-//   if (state->hearts > 0) {
-//     state->hearts--;
-//     render_health_bar(state);
-//     if (state->hearts == 0) {
-//       state->current_state = GAME_OVER;
-//     }
-//   }
-// }
-
-// void helps_user_handler(body_t *body1, body_t *body2, vector_t axis, void
-// *aux,
-//                         double force_const) {
-//   state_t *state = (state_t *)aux;
-//   if (body_is_removed(body2)) {
-//     return;
-//   }
-//   if (state->hearts < state->max_hearts) {
-//     state->hearts++;
-//     render_health_bar(state);
-//   }
-//   body_remove(body2);
-// }
 void bullet_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
                     double force_const) {
   state_t *state = (state_t *)aux;
@@ -725,6 +688,7 @@ void stationary_farmer_collision_handler(body_t *body1, body_t *body2,
     body_set_centroid(body1, new_centroid);
   }
 }
+
 body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
                     object_type_t obj_idx) {
   object_t object = objects[obj_idx];
@@ -1037,7 +1001,6 @@ state_t *emscripten_init() {
   state->previous_state = PLAYING;
   state->has_printed = false;
 
-  SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
   body_t *background = shape_make_rectangle(MAX.x, MAX.y, 10, PLATFORM_COLOR,
                                             CENTER, "background");
   asset_make_image_with_body(BACKGROUND_PATH, background);
@@ -1051,7 +1014,7 @@ state_t *emscripten_init() {
   state->all_scenes = generate_random_scenes(state);
   state->scene = list_get(state->all_scenes, 0);
   state->num_scenes = (rand() % NUM_GAME_SCENES) + 1;
-  printf("num scenes %d \n", state->num_scenes);
+  printf("Number of scenes to go through: %d \n", state->num_scenes);
   state->scene_index = 1;
 
   scene_add_body(state->scene, cow);
@@ -1060,22 +1023,11 @@ state_t *emscripten_init() {
   load_platform_assets(state->scene);
   generate_objects(state, state->scene, OBSTACLE_PROBABILITY);
 
-  // make_ground(state);
-  // generate_scene(state);
-
   state->font = TTF_OpenFont(FONT_PATH, TEXT_SIZE);
   state->rect1 = sdl_get_rect(MIN.x + 10, MIN.y + 50, TEXT_WIDTH, TEXT_HEIGHT);
   state->rect2 = sdl_get_rect(MAX.x - TEXT_WIDTH - 10, MIN.y + 20, TEXT_WIDTH,
                               TEXT_HEIGHT);
   init_health_bar(state);
-  // test spikes
-  // vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
-  // make_spikes(state, spike_center);
-
-  // vector_t shooting_farmer_center = {.x = CENTER.x - 450, .y =
-  // PLATFORM_TILE_DIM + objects[2].height / 2}; make_object(state,
-  // shooting_farmer_center, SHOOTING_FARMER_RIGHT);
-
   sdl_on_key((key_handler_t)on_key);
   return state;
 }
@@ -1116,11 +1068,10 @@ bool emscripten_main(state_t *state) {
   }
   state->in_zone = state_now;
 
+  // handles game over lose state
   if (state->hearts == 0) {
     state->current_state = GAME_OVER_LOSE;
   }
-
-  // handles game over lose state
   if (state->current_state == GAME_OVER_LOSE) {
     if (state->prev_key_press == RIGHT_ARROW) {
       asset_replace(state->player, COW_RIGHT);
@@ -1247,9 +1198,7 @@ bool emscripten_main(state_t *state) {
     }
   }
 
-  // rendering the clock on the screen (need to use sdl_render bc otherwise will
-  // add a lot of text assets and can't reset asset list because of other
-  // assets)
+  //clock
   char clock[32];
   sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
   sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect1);
@@ -1277,9 +1226,6 @@ void emscripten_free(state_t *state) {
       free(state->heart_rects[i]);
     }
   }
-  // if (state->game_over_rect) {
-  // free(state->game_over_rect);
-  //}
   list_free(asset_get_asset_list());
   scene_free(state->scene);
   asset_cache_destroy();
