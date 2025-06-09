@@ -1051,6 +1051,28 @@ void play_sound_effect(state_t *state) {
   state->in_zone = state_now;
 }
 
+// handle game over lose
+void handle_game_over_lose(state_t *state) {
+  if (state->prev_key_press == RIGHT_ARROW) {
+    asset_replace(state->player, COW_RIGHT);
+  } else if (state->prev_key_press == LEFT_ARROW) {
+    asset_replace(state->player, COW_LEFT);
+  }
+  render_game_over(state);
+  sdl_show();
+}
+
+// handle game over win
+void handle_game_over_win(state_t *state) {
+  if (state->prev_key_press == RIGHT_ARROW) {
+    asset_replace(state->player, COW_RIGHT);
+  } else if (state->prev_key_press == LEFT_ARROW) {
+    asset_replace(state->player, COW_LEFT);
+  }
+  render_game_over_win(state);
+  sdl_show();
+}
+
 // * EMSCRIPTEN
 state_t *emscripten_init() {
   srand((unsigned)time(NULL)); // not sure if this code is allowed
@@ -1091,7 +1113,7 @@ state_t *emscripten_init() {
   state->all_scenes = generate_random_scenes(state);
   state->scene = list_get(state->all_scenes, 0);
   state->num_scenes = (rand() % NUM_GAME_SCENES) + 1;
-  printf("Number of scenes to go through: %zu \n", state->num_scenes);
+  printf("Number of levels to go through: %zu \n", state->num_scenes);
   state->scene_index = 1;
 
   scene_add_body(state->scene, cow);
@@ -1138,13 +1160,7 @@ bool emscripten_main(state_t *state) {
     state->current_state = GAME_OVER_LOSE;
   }
   if (state->current_state == GAME_OVER_LOSE) {
-    if (state->prev_key_press == RIGHT_ARROW) {
-      asset_replace(state->player, COW_RIGHT);
-    } else if (state->prev_key_press == LEFT_ARROW) {
-      asset_replace(state->player, COW_LEFT);
-    }
-    render_game_over(state);
-    sdl_show();
+    handle_game_over_lose(state);
     return false;
   }
 
@@ -1172,13 +1188,7 @@ bool emscripten_main(state_t *state) {
   add_wife_cow(state);
 
   if (state->current_state == GAME_OVER_WIN) {
-    if (state->prev_key_press == RIGHT_ARROW) {
-      asset_replace(state->player, COW_RIGHT);
-    } else if (state->prev_key_press == LEFT_ARROW) {
-      asset_replace(state->player, COW_LEFT);
-    }
-    render_game_over_win(state);
-    sdl_show();
+    handle_game_over_win(state);
     return false;
   }
 
