@@ -360,6 +360,8 @@ void render_game_over(state_t *state) {
     printf("You LOST! Press R to Restart or Q to Quit! \n");
     state->has_printed = true;
   }
+  SDL_DestroyTexture(texture);
+  free(window);
 }
 
 void render_game_over_win(state_t *state) {
@@ -378,6 +380,8 @@ void render_game_over_win(state_t *state) {
            "the page for a new setup! \n");
     state->has_printed = true;
   }
+  SDL_DestroyTexture(texture);
+  free(window);
 }
 
 // makes a platform tile in the game
@@ -1128,8 +1132,8 @@ state_t *emscripten_init() {
 
 // applies gravity to player only if not on platform
 void apply_gravity(state_t *state) {
-  if (body_get_centroid(state->player).x > MIN.x + COW_WIDTH/2 &&
-      body_get_centroid(state->player).x < MAX.x - COW_WIDTH/2) {
+  if (body_get_centroid(state->player).x > MIN.x + COW_WIDTH / 2 &&
+      body_get_centroid(state->player).x < MAX.x - COW_WIDTH / 2) {
     if (!state->on_platform) {
       vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
       body_add_force(state->player, gravity);
@@ -1224,6 +1228,13 @@ bool emscripten_main(state_t *state) {
 }
 
 void emscripten_free(state_t *state) {
+  body_free(state->player);
+  body_free(state->wife);
+  list_free(state->all_scenes);
+  scene_free(state->scene);
+  free(state->font);
+  free(state->rect1);
+  free(state->rect2);
   if (state->health_bar_rect) {
     free(state->health_bar_rect);
   }
@@ -1232,8 +1243,10 @@ void emscripten_free(state_t *state) {
       free(state->heart_rects[i]);
     }
   }
+  for (size_t i = 0; i < 3; i++) {
+    body_free(state->heart_bodies[i]);
+  }
   list_free(asset_get_asset_list());
-  scene_free(state->scene);
   asset_cache_destroy();
   free(state);
 }
