@@ -9,30 +9,30 @@ Aruesha Srivastava, Grace To, Karen Cao
 “No More Steak, Eat More Chicken” is a platformer game where you play as a rebellious cow escaping your deadly fate on the farm. Dodge bullets, jump over spikes, and avoid angry farmers as you make your escape towards the safety of your house on the other side of the map.
 
 ## Section 1: Gameplay
-Our game “No More Steak, Eat More Chicken” utilizes the player, a cow, which starts at the bottom left corner of the screen and has to go through various obstacles to reach the end, its wife, and win the game. The concept is based on a cow escaping a farm, with opponent farmers integrated throughout the game as shooters, stationary obstacles, and moving farmers. The game progresses with the player needing to reach the end of the game by passing through and avoiding obstacles (bullets, spikes, farmers). The player wins if they reach the end of the game (the wife), and loses if they use up all their hearts in a health bar. The player starts with 3 hearts, and they progressively lose hearts as they collide with obstacles or get shot (-1 heart lost, respectively). Whenever a cow loses a heart, it will be immobile for 1 second of downtime. The goal of the game is for the cow to reach its wife in a minimal amount of time, with the player able to see their time score on the side. To aid the player, the game also has a dash point feature (used by pressing the “D” key) with the player having a maximum of 3 dash points, which get accumulated as they slide through mud (+1 dash point per mud slide), with the mud placed in difficult locations on platforms across the game’s course. The player is free to use the dash point to (a) speed up for a 1-second interval at any point of the game or (b) use a dash point to trample over a moving farmer opponent (these moving farmers won’t be shooting but rather holding forks).
+Our game “No More Steak, Eat More Chicken” utilizes the player, a cow, which starts at the bottom left corner of the screen and has to go through various obstacles to reach the end, its wife – a pink cow, and win the game. The concept is based on a cow escaping a farm, with opponent farmers integrated throughout the game as shooters and stationary obstacles. The game progresses with the player needing to reach the end of the game by passing through and avoiding obstacles (bullets, stakes, stikes, farmers – which can be killed by jumping on their head). The player wins if they reach the end of the game (the wife), and loses if they use up all their hearts in a health bar. The player starts with 3 hearts, and they progressively lose hearts as they collide with obstacles or get shot (-1 heart lost, respectively). Whenever a cow loses a heart, it will be get red. The cow also has chances to gain a heart by eating health grass which will allow it to last longer in the game (with a max of 3 hearts at any point in the game). The goal of the game is for the cow to reach its wife in a minimal amount of time, with the player able to see their time score on the side. To aid the player, the game also has a dash point feature (used by pressing the 'd' key) with the player having a maximum of 3 dash points, which get accumulated as they slide through mud (+1 dash point per mud slide), with the mud placed in different locations on platforms across the game’s course. The player is free to use the dash point to speed up for a 1-second interval at any point of the game. The game can last for a maximum of 5 stages (each with a randomized obstacle course the cow must pass) after which the player will reach the end of the game. Each stage lasts from the left end to the right end of the screen, after which the screen switches to the next stage and the cow starts back at the left side of the screen.
 
-The keyboard will be the controller and main outlet for the user to interact with the game. The arrow keys will move the cow left and right, and the space bar will allow the cow to jump. The down key can be used to duck bullets, and the “D” key can be used to use dash points. We will be using our sprites for the graphics, which will include the user’s cow and the enemy farmers. For bullets and platforms, we will use polygons like rectangles. Our game will incorporate the physics engine by emulating realistic jumps with the gravity force and landing on platforms and acceleration through mud. We will also incorporate collision detection between the cow and its enemy, enemy bullets, and spikes. 
+The keyboard will be the controller and main outlet for the user to interact with the game. The arrow keys will move the cow left and right, and the space bar will allow the cow to jump. The down key can be used to duck bullets, and the 'd' key can be used to use dash points. We will be using our sprites for all of the graphics and backgrounds. Our game will incorporate the physics engine by emulating realistic jumps with the gravity force and landing on platforms and acceleration due to mud. We will also incorporate collision detection between the cow and its enemy, enemy bullets, stakes, and spikes. 
 
 
 
 ## Section 2: Feature Set
 ### Priority 1:
-~~- Aruesha: Implement cow movement with constant velocity (key handling with left and right arrow keys) ~~
-- Aruesha: Implement parallax effect and have the screen dynamically move forward as the character progresses 
-~~- Karen: Create a function for collision detection between the cow and obstacles ~~
+- Aruesha: Implement cow movement with constant velocity (key handling with left and right arrow keys and ducking feature) 
+- Aruesha: Implement scene switches between stages for a maximum of 5 randomized scenes. 
+- Karen: Create a function for collision detection between the cow and obstacles 
 - Grace: Implement background physics (Spikes, Platforms, Mud) 
 
 
 ### Priority 2:
 - Karen: Implement two types of farmers - one type of farmer that shoots bullets when the cow comes near and one type of farmer that is stationary and holds a fork (instantly kills the cow when they collide)
-~~- Grace: Implement cow arrow key movement (jumps with gravity force including double jumps, key handling with space bar, ducking/sliding) ~~
-~~- Aruesha: Draw graphics/sprites for the player (cow, ducking cow), background/setting (platforms), and obstacles (bullets, stakes, farmers)~~
+- Grace: Implement cow arrow key movement (jumps with gravity force including double jumps, key handling with space bar, ducking/sliding) 
+- Aruesha: Draw graphics/sprites for the player (cow, ducking cow), background/setting (platforms, scenes), and obstacles (bullets, stakes, farmers)
  
 
 ### Priority 3:
-~~- Karen: “Grass” food level-ups, which increase the health bar by adding a heart, render a clock on the screen under the health bar to keep track of time elapsed in the game~~
-~~- Aruesha: Implement a dynamically updating health bar with three hearts. Every time the player touches an obstacle, the number of hearts decreases by 1. When the player loses all their hearts, the game ends. If you fall off the screen player automatically loses.~~
-- Grace: When you lose a heart, implement a “freezing” graphic that doesn’t allow the player to move for 1 second of time. 
+- Karen: “Grass” food level-ups, which increase the health bar by adding a heart, render a clock on the screen under the health bar to keep track of time elapsed in the game
+- Aruesha: Implement a dynamically updating health bar with three hearts. Every time the player touches an obstacle, the number of hearts decreases by 1. Every time the player touches a health grass, the number of hearts increases by 1. When the player loses all their hearts, the game ends.
+- Grace: When you lose a heart, implement a red “freezing” graphic that momentarily stops the player. 
 
 ### Priority 4:
 - Aruesha: Implement end screen changes, with graphics
