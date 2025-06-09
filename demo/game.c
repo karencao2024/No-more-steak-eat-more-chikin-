@@ -556,14 +556,13 @@ void cow_got_hurt(state_t *state, body_t *player) {
 void hurting_object_collision_handler(body_t *body1, body_t *body2,
                                       vector_t axis, void *aux,
                                       double force_const) {
-  
+
   state_t *state = (state_t *)aux;
   if (state->is_hurt) {
     return;
   }
 
   char *info = body_get_info(body2);
-  
 
   if ((strcmp(info, objects[SPIKES].info) == 0 ||
        strcmp(info, objects[GROUND_SPIKE].info) == 0)) {
@@ -586,9 +585,8 @@ void hurting_object_collision_handler(body_t *body1, body_t *body2,
       state->on_platform = false;
       state->current_height = new_centroid.y;
       state->jump_count = 2;
-      
-      body_remove(body2);
 
+      body_remove(body2);
 
     } else if (strcmp(info, objects[SPIKES].info) == 0 ||
                strcmp(info, objects[GROUND_SPIKE].info) == 0) {
@@ -804,7 +802,7 @@ void generate_platform(state_t *state, scene_t *scene, double x, size_t index) {
 scene_t *generate_scene(state_t *state) {
   scene_t *game_scene = scene_init();
   make_ground(state, game_scene);
-  double x = PLATFORM_TILE_DIM * 2;
+  double x = PLATFORM_TILE_DIM;
   for (size_t i = 0; i < PLATFORMS_PER_SCENE; i++) {
     size_t random = (rand() % NUM_PLATFORMS);
     generate_platform(state, game_scene, x, random);
@@ -850,12 +848,12 @@ void generate_objects(state_t *state, scene_t *scene, double probability) {
                                                 objects[index].height / 2};
         body_t *body = make_object(state, scene, object_center, index);
       }
-    } else if (strcmp(body_get_info(body), "tile") == 0 && center.x > PLATFORM_TILE_DIM * 2 &&
+    } else if (strcmp(body_get_info(body), "tile") == 0 &&
+               center.x > PLATFORM_TILE_DIM * 2 &&
                center.y == PLATFORM_TILE_DIM / 2 &&
                nothing_on_top_ground(state, body)) {
-      vector_t object_center = {center.x,
-                                center.y + PLATFORM_TILE_DIM / 2 +
-                                    objects[GROUND_SPIKE].height / 2};
+      vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
+                                              objects[GROUND_SPIKE].height / 2};
       make_object(state, scene, object_center, GROUND_SPIKE);
     }
   }
@@ -1130,20 +1128,23 @@ state_t *emscripten_init() {
 
 // applies gravity to player only if not on platform
 void apply_gravity(state_t *state) {
-  if (!state->on_platform) {
-    vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
-    body_add_force(state->player, gravity);
-  } else {
-    vector_t new_center = {.x = body_get_centroid(state->player).x,
+  if (body_get_centroid(state->player).x > MIN.x + 10) {
+    if (!state->on_platform) {
+      vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
+      body_add_force(state->player, gravity);
+    } else {
+      vector_t new_center = {.x = body_get_centroid(state->player).x,
                            .y = state->current_height};
-    body_set_centroid(state->player, new_center);
-    body_reset_y_vel(state->player);
+      body_set_centroid(state->player, new_center);
+      body_reset_y_vel(state->player);
+    }
   }
+  
 }
 
 bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
-  
+
   // adds the dashing to cow
   add_cow_dash(state, dt);
 
@@ -1200,7 +1201,6 @@ bool emscripten_main(state_t *state) {
     render_game_over_win(state);
   }
 
-
   list_t *assets = asset_get_asset_list();
   render_all_scene_assets(assets, state);
 
@@ -1218,7 +1218,7 @@ bool emscripten_main(state_t *state) {
   render_health_bar(state);
   scene_tick(state->scene, dt);
   sdl_show();
-  
+
   state->time_since_init += dt;
   return false;
 }
