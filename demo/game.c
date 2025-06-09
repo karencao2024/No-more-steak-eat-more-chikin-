@@ -43,7 +43,7 @@ const char *PLATFORM_TOP_INFO = "top";
 const color_t PLATFORM_COLOR = (color_t){1, 0, 0}; // red
 const double PLATFORM_MASS = 100000;
 const double PLATFORM_TILE_DIM = 34;
-const double PLATFORMS_PER_SCENE = 8;
+const double PLATFORMS_PER_SCENE = 6;
 const double TILES_PER_PLATFORM = 4;
 const size_t MAX_LAYERS = 5;
 
@@ -65,9 +65,6 @@ const size_t NUM_PLATFORMS = 6;
 
 const size_t NUM_OBJECTS = 6;
 const double OBSTACLE_PROBABILITY = 0.9;
-const size_t BULLET_LEFT_INDEX = 7;
-const size_t BULLET_RIGHT_INDEX = 8;
-const size_t GROUND_SPIKE_INDEX = 6;
 const vector_t BULLET_VEL = (vector_t){80, 0};
 
 const double HEART_WIDTH = 30;
@@ -807,7 +804,7 @@ void generate_platform(state_t *state, scene_t *scene, double x, size_t index) {
 scene_t *generate_scene(state_t *state) {
   scene_t *game_scene = scene_init();
   make_ground(state, game_scene);
-  double x = 0;
+  double x = PLATFORM_TILE_DIM * 2;
   for (size_t i = 0; i < PLATFORMS_PER_SCENE; i++) {
     size_t random = (rand() % NUM_PLATFORMS);
     generate_platform(state, game_scene, x, random);
@@ -853,13 +850,13 @@ void generate_objects(state_t *state, scene_t *scene, double probability) {
                                                 objects[index].height / 2};
         body_t *body = make_object(state, scene, object_center, index);
       }
-    } else if (strcmp(body_get_info(body), "tile") == 0 &&
+    } else if (strcmp(body_get_info(body), "tile") == 0 && center.x > PLATFORM_TILE_DIM * 2 &&
                center.y == PLATFORM_TILE_DIM / 2 &&
                nothing_on_top_ground(state, body)) {
       vector_t object_center = {center.x,
                                 center.y + PLATFORM_TILE_DIM / 2 +
-                                    objects[GROUND_SPIKE_INDEX].height / 2};
-      make_object(state, scene, object_center, GROUND_SPIKE_INDEX);
+                                    objects[GROUND_SPIKE].height / 2};
+      make_object(state, scene, object_center, GROUND_SPIKE);
     }
   }
 }
