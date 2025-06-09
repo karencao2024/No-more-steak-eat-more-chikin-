@@ -64,9 +64,10 @@ const double TEXT_HEIGHT = 40;
 const size_t NUM_PLATFORMS = 6;
 
 const size_t NUM_OBJECTS = 6;
-const double OBSTACLE_PROBABILITY = 0.4;
-const size_t BULLET_LEFT_INDEX = 6;
-const size_t BULLET_RIGHT_INDEX = 7;
+const double OBSTACLE_PROBABILITY = 0.9;
+const size_t BULLET_LEFT_INDEX = 7;
+const size_t BULLET_RIGHT_INDEX = 8;
+const size_t GROUND_SPIKE_INDEX = 6;
 const vector_t BULLET_VEL = (vector_t){80, 0};
 
 const double HEART_WIDTH = 30;
@@ -458,6 +459,7 @@ typedef enum object_type {
   SHOOTING_FARMER_RIGHT,
   GRASS,
   MUD,
+  GROUND_SPIKE,
   BULLET_LEFT,
   BULLET_RIGHT
 } object_type_t;
@@ -521,6 +523,15 @@ object_t objects[] = {
         .height = 10,
         .file_path = "assets/mud_sprite.png",
         .velocity = {0, 0},
+    },
+    {
+      .info = "ground spike",
+      .color = (color_t) {1, 0, 0},
+      .mass = 10,
+      .width = 20,
+      .height = 15,
+      .file_path = "assets/spike_sprite.png",
+      .velocity = {0, 0},
     },
     {
         .info = "bullet left",
@@ -852,13 +863,25 @@ void load_platform_assets(scene_t *scene) {
   }
 }
 
+bool nothing_on_top_ground(state_t *state, body_t *body) {
+  vector_t body_position = body_get_centroid(body);
+  for (size_t i = 0; i < scene_bodies(state->scene); i++) {
+    body_t *object = scene_get_body(state->scene, i);
+    vector_t object_position = body_get_centroid(object);
+    if (object_position.x == body_position.x && object_position.y == PLATFORM_TILE_DIM * 1.5) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // generates random obstacles on top of the platforms
 void generate_objects(state_t *state, scene_t *scene, double probability) {
-  for (size_t i = 0; i < scene_bodies(scene); i = i + 2) {
+  for (size_t i = 0; i < scene_bodies(scene); i = i + 5) {
     body_t *body = scene_get_body(scene, i);
+    vector_t center = body_get_centroid(body);
     if (strcmp(body_get_info(body), "top") == 0) {
       double random = (double)rand() / RAND_MAX;
-      vector_t center = body_get_centroid(body);
       if (random < probability && center.x > PLATFORM_TILE_DIM * 4) {
         int index = rand() % (NUM_OBJECTS);
         vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
@@ -866,12 +889,18 @@ void generate_objects(state_t *state, scene_t *scene, double probability) {
         body_t *body = make_object(state, scene, object_center, index);
       }
     }
+    else if (strcmp(body_get_info(body), "tile") == 0 && center.y == PLATFORM_TILE_DIM/2 && nothing_on_top_ground(state, body)) {
+      vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
+                                                objects[GROUND_SPIKE_INDEX].height / 2};
+      body_t *spike = make_object(state, scene, object_center, GROUND_SPIKE_INDEX);
+    }
   }
 }
 
+
 list_t *generate_random_scenes(state_t *state) {
   list_t *all_scenes = list_init(
-      NUM_RANDOM_SCENES, NULL); // should it be NULL? also make 5 a constant
+      NUM_RANDOM_SCENES, NULL); // should it be NULL? 
   for (size_t i = 0; i < NUM_RANDOM_SCENES; i++) {
     scene_t *scene = generate_scene(state);
     list_add(all_scenes, scene);
