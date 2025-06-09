@@ -735,7 +735,34 @@ void farmer_shoot_bullet(state_t *state) {
   }
 }
 
-// plays sound effect when any farmer is near
+void add_cow_dash(state_t *state, double dt) {
+  if (state->is_dashing) {
+    state->dash_timer -= dt;
+    if (state->dash_timer <= 0) {
+      state->is_dashing = false;
+      vector_t current_vel = body_get_velocity(state->player);
+      vector_t normal_vel = {current_vel.x / 2.0, current_vel.y};
+      body_set_velocity(state->player, normal_vel);
+    }
+  }
+}
+
+void check_if_hurt(state_t *state, double dt) {
+  if (state->is_hurt) {
+    state->time_since_hurt += dt;
+    if (floor(state->time_since_hurt * 10) == 6) {
+      if (state->prev_key_press == RIGHT_ARROW) {
+        asset_replace(state->player, COW_RIGHT);
+      } else if (state->prev_key_press == LEFT_ARROW) {
+        asset_replace(state->player, COW_LEFT);
+      }
+
+      state->is_hurt = false;
+    }
+  }
+}
+
+// checks if farmer is near so it plays sound effect when any farmer is near
 bool is_farmer_near(state_t *state) {
   vector_t player_center = body_get_centroid(state->player);
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
@@ -936,6 +963,94 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
   body_set_velocity(player, vel);
 }
 
+// changes scene when cow hits the right edge of the screen
+void switch_scene(state_t *state) {
+  if (body_get_centroid(state->player).x > MAX.x) {
+    if (state->scene_index < state->num_scenes) {
+      state->scene = list_get(state->all_scenes, state->scene_index);
+      scene_add_body(state->scene, state->player);
+      load_platform_assets(state->scene);
+      generate_objects(state, state->scene, OBSTACLE_PROBABILITY);
+      state->on_platform = true;
+      body_set_centroid(state->player,
+                        (vector_t){MIN.x, body_get_centroid(state->player).y});
+      handle_platform_collisions(state->player, state->scene);
+      state->scene_index++;
+    }
+  }
+}
+
+// add the wife cow to the last scene
+void add_wife_cow(state_t *state) {
+  if ((state->scene_index) == state->num_scenes) {
+    scene_add_body(state->scene, state->wife);
+    if (find_collision(state->player, state->wife).collided) {
+      state->current_state = GAME_OVER_WIN;
+      if (state->time_since_init < state->min_time) {
+        state->min_time = state->time_since_init;
+      }
+    }
+  }
+}
+
+// render all assets in a scene
+void render_all_scene_assets(list_t *assets, state_t *state) {
+  for (size_t i = 0; i < list_size(assets); i++) {
+    asset_t *asset = list_get(assets, i);
+    body_t *asset_body = asset_get_body(asset);
+    if (body_is_removed(asset_body)) {
+      continue;
+    }
+    char *info = (char *)body_get_info(asset_body);
+    bool in_scene = false;
+    for (size_t j = 0; j < scene_bodies(state->scene); j++) {
+      if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||
+          strcmp(info, "heart") == 0 ||
+          (strcmp(info, "game over") == 0 &&
+           (state->current_state == GAME_OVER_LOSE ||
+            state->current_state == GAME_OVER_WIN))) {
+        in_scene = true;
+      } else if (scene_get_body(state->scene, j) == asset_body) {
+        in_scene = true;
+        break;
+      }
+    }
+    if (in_scene) {
+      asset_render(asset);
+    }
+  }
+}
+
+// Check for state transitions
+void check_state_transitions(state_t *state) {
+  if (state->current_state != state->previous_state) {
+    if (state->current_state == GAME_OVER_LOSE) {
+      SDL_Texture *texture =
+          sdl_get_image_texture(GAME_OVER_LOSE_BACKGROUND_PATH);
+      SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
+      sdl_render_image(texture, window);
+      state->game_over_asset_created = true;
+    } else if (state->current_state == GAME_OVER_WIN) {
+      SDL_Texture *texture =
+          sdl_get_image_texture(GAME_OVER_WIN_BACKGROUND_PATH);
+      SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
+      sdl_render_image(texture, window);
+      state->game_over_asset_created = true;
+    }
+    state->previous_state = state->current_state;
+  }
+}
+
+// playing the sound effect when the farmer is near
+void play_sound_effect(state_t *state) {
+  bool state_now = is_farmer_near(state);
+  if (state_now && !(state->in_zone)) {
+    Mix_HaltChannel(-1);
+    Mix_PlayChannel(-1, wave, 0);
+  }
+  state->in_zone = state_now;
+}
+
 // * EMSCRIPTEN
 state_t *emscripten_init() {
   srand((unsigned)time(NULL)); // not sure if this code is allowed
@@ -1009,26 +1124,14 @@ void apply_gravity(state_t *state) {
 
 bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
-
-  if (state->is_dashing) {
-    state->dash_timer -= dt;
-    if (state->dash_timer <= 0) {
-      state->is_dashing = false;
-      vector_t current_vel = body_get_velocity(state->player);
-      vector_t normal_vel = {current_vel.x / 2.0, current_vel.y};
-      body_set_velocity(state->player, normal_vel);
-    }
-  }
+  
+  // adds the dashing to cow
+  add_cow_dash(state, dt);
 
   sdl_clear();
 
   // playing the sound effect when the farmer is near
-  bool state_now = is_farmer_near(state);
-  if (state_now && !(state->in_zone)) {
-    Mix_HaltChannel(-1);
-    Mix_PlayChannel(-1, wave, 0);
-  }
-  state->in_zone = state_now;
+  play_sound_effect(state);
 
   // handles game over lose state
   if (state->hearts == 0) {
@@ -1045,36 +1148,11 @@ bool emscripten_main(state_t *state) {
     return false;
   }
 
-  if (state->is_hurt) {
-    state->time_since_hurt += dt;
-    if (floor(state->time_since_hurt * 10) == 6) {
-      if (state->prev_key_press == RIGHT_ARROW) {
-        asset_replace(state->player, COW_RIGHT);
-      } else if (state->prev_key_press == LEFT_ARROW) {
-        asset_replace(state->player, COW_LEFT);
-      }
-
-      state->is_hurt = false;
-    }
-  }
+  // check if the cow is hurt
+  check_if_hurt(state, dt);
 
   // Check for state transitions
-  if (state->current_state != state->previous_state) {
-    if (state->current_state == GAME_OVER_LOSE) {
-      SDL_Texture *texture =
-          sdl_get_image_texture(GAME_OVER_LOSE_BACKGROUND_PATH);
-      SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
-      sdl_render_image(texture, window);
-      state->game_over_asset_created = true;
-    } else if (state->current_state == GAME_OVER_WIN) {
-      SDL_Texture *texture =
-          sdl_get_image_texture(GAME_OVER_WIN_BACKGROUND_PATH);
-      SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
-      sdl_render_image(texture, window);
-      state->game_over_asset_created = true;
-    }
-    state->previous_state = state->current_state;
-  }
+  check_state_transitions(state);
 
   // check if cow fell off platform
   if (state->on_platform == true) {
@@ -1085,20 +1163,13 @@ bool emscripten_main(state_t *state) {
   handle_platform_collisions(state->player, state->scene);
   apply_gravity(state);
 
+  // shoots farmers bullets at a constant spawn time
   if (fmod(state->time_since_init, SPAWN_TIME) < dt) {
     farmer_shoot_bullet(state);
   }
 
   // add the wife cow to the last scene
-  if ((state->scene_index) == state->num_scenes) {
-    scene_add_body(state->scene, state->wife);
-    if (find_collision(state->player, state->wife).collided) {
-      state->current_state = GAME_OVER_WIN;
-      if (state->time_since_init < state->min_time) {
-        state->min_time = state->time_since_init;
-      }
-    }
-  }
+  add_wife_cow(state);
 
   if (state->current_state == GAME_OVER_WIN) {
     if (state->prev_key_press == RIGHT_ARROW) {
@@ -1112,19 +1183,7 @@ bool emscripten_main(state_t *state) {
   }
 
   // changes scene when cow hits the right edge of the screen
-  if (body_get_centroid(state->player).x > MAX.x) {
-    if (state->scene_index < state->num_scenes) {
-      state->scene = list_get(state->all_scenes, state->scene_index);
-      scene_add_body(state->scene, state->player);
-      load_platform_assets(state->scene);
-      generate_objects(state, state->scene, OBSTACLE_PROBABILITY);
-      state->on_platform = true;
-      body_set_centroid(state->player,
-                        (vector_t){MIN.x, body_get_centroid(state->player).y});
-      handle_platform_collisions(state->player, state->scene);
-      state->scene_index++;
-    }
-  }
+  switch_scene(state);
 
   render_health_bar(state);
 
@@ -1136,30 +1195,7 @@ bool emscripten_main(state_t *state) {
 
 
   list_t *assets = asset_get_asset_list();
-  for (size_t i = 0; i < list_size(assets); i++) {
-    asset_t *asset = list_get(assets, i);
-    body_t *asset_body = asset_get_body(asset);
-    if (body_is_removed(asset_body)) {
-      continue;
-    }
-    char *info = (char *)body_get_info(asset_body);
-    bool in_scene = false;
-    for (size_t j = 0; j < scene_bodies(state->scene); j++) {
-      if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||
-          strcmp(info, "heart") == 0 ||
-          (strcmp(info, "game over") == 0 &&
-           (state->current_state == GAME_OVER_LOSE ||
-            state->current_state == GAME_OVER_WIN))) {
-        in_scene = true;
-      } else if (scene_get_body(state->scene, j) == asset_body) {
-        in_scene = true;
-        break;
-      }
-    }
-    if (in_scene) {
-      asset_render(asset);
-    }
-  }
+  render_all_scene_assets(assets, state);
 
   // clock
   char clock[32];
