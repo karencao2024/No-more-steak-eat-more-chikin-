@@ -1128,7 +1128,8 @@ state_t *emscripten_init() {
 
 // applies gravity to player only if not on platform
 void apply_gravity(state_t *state) {
-  if (body_get_centroid(state->player).x > MIN.x + 10 && body_get_centroid(state->player).x < MAX.x - 10) {
+  if (body_get_centroid(state->player).x > MIN.x + COW_WIDTH/2 &&
+      body_get_centroid(state->player).x < MAX.x - COW_WIDTH/2) {
     if (!state->on_platform) {
       vector_t gravity = {.x = 0, .y = -1 * GRAVITATIONAL_ACCEL * COW_MASS};
       body_add_force(state->player, gravity);
