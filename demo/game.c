@@ -79,7 +79,7 @@ const vector_t HEALTH_BAR_POSITION = {10, 450};
 const color_t COLOR_WHITE = {1.0, 1.0, 1.0};
 
 const size_t NUM_RANDOM_SCENES = 5;
-const size_t NUM_GAME_SCENES = 5;
+const size_t NUM_GAME_SCENES = 1;
 
 const size_t NUM_VERTICAL_LEVELS = 4;
 const double LEVEL_HEIGHT_SPACING = PLATFORM_TILE_DIM * 3;
@@ -143,10 +143,8 @@ struct state {
   size_t max_hearts;
 
   game_state_t current_state;
-  SDL_Rect *game_over_rect;
 
   body_t *heart_bodies[3];
-  body_t *game_over_body;
 
   bool game_over_asset_created;
   game_state_t previous_state;
@@ -180,11 +178,15 @@ platform_t PLATFORMS[] = {
         .tile_heights = NULL,
         .num_tops = 3,
         .num_layers_tiles = 3,
-        .top_heights = (double[4][MAX_LAYERS]){
-             {PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 11},
-             {PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 11},
-             {PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 7, PLATFORM_TILE_DIM * 11},
-             },
+        .top_heights =
+            (double[4][MAX_LAYERS]){
+                {PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 7,
+                 PLATFORM_TILE_DIM * 11},
+                {PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 7,
+                 PLATFORM_TILE_DIM * 11},
+                {PLATFORM_TILE_DIM * 3, PLATFORM_TILE_DIM * 7,
+                 PLATFORM_TILE_DIM * 11},
+            },
     },
     {
         .num_tiles = 3,
@@ -192,11 +194,12 @@ platform_t PLATFORMS[] = {
         .tile_heights = NULL,
         .num_tops = 3,
         .num_layers_tiles = 2,
-        .top_heights = (double[4][MAX_LAYERS]){
-             {PLATFORM_TILE_DIM * 1.5, PLATFORM_TILE_DIM * 5.5},
-             {PLATFORM_TILE_DIM * 1.5, PLATFORM_TILE_DIM * 5.5},
-             {PLATFORM_TILE_DIM * 1.5, PLATFORM_TILE_DIM * 5.5},
-             },
+        .top_heights =
+            (double[4][MAX_LAYERS]){
+                {PLATFORM_TILE_DIM * 1.5, PLATFORM_TILE_DIM * 5.5},
+                {PLATFORM_TILE_DIM * 1.5, PLATFORM_TILE_DIM * 5.5},
+                {PLATFORM_TILE_DIM * 1.5, PLATFORM_TILE_DIM * 5.5},
+            },
     },
     {
         .num_tiles = 0,
@@ -204,8 +207,9 @@ platform_t PLATFORMS[] = {
         .tile_heights = NULL,
         .num_tops = 3,
         .num_layers_tiles = 1,
-        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3}, {PLATFORM_TILE_DIM * 3.5},
-                               {PLATFORM_TILE_DIM * 3}},
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3},
+                                               {PLATFORM_TILE_DIM * 3.5},
+                                               {PLATFORM_TILE_DIM * 3}},
     },
     {
         .num_tiles = 3,
@@ -215,8 +219,9 @@ platform_t PLATFORMS[] = {
                                                 {PLATFORM_TILE_DIM * 2}},
         .num_tops = 3,
         .num_layers_tiles = 1,
-        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3}, {PLATFORM_TILE_DIM * 4},
-                               {PLATFORM_TILE_DIM * 3}},
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 3},
+                                               {PLATFORM_TILE_DIM * 4},
+                                               {PLATFORM_TILE_DIM * 3}},
     },
     {
         .num_tiles = 0,
@@ -224,8 +229,9 @@ platform_t PLATFORMS[] = {
         .tile_heights = NULL,
         .num_tops = 3,
         .num_layers_tiles = 1,
-        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2}, {PLATFORM_TILE_DIM * 2},
-                               {PLATFORM_TILE_DIM * 2}},
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 2},
+                                               {PLATFORM_TILE_DIM * 2},
+                                               {PLATFORM_TILE_DIM * 2}},
     },
     {
         .num_tiles = 0,
@@ -233,10 +239,10 @@ platform_t PLATFORMS[] = {
         .tile_heights = NULL,
         .num_tops = 3,
         .num_layers_tiles = 1,
-        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 1}, {PLATFORM_TILE_DIM * 1},
-                               {PLATFORM_TILE_DIM * 1}},
-    }
-  };
+        .top_heights = (double[3][MAX_LAYERS]){{PLATFORM_TILE_DIM * 1},
+                                               {PLATFORM_TILE_DIM * 1},
+                                               {PLATFORM_TILE_DIM * 1}},
+    }};
 
 // body1 is the player
 void platform_collision_handler(body_t *body1, body_t *body2, vector_t axis,
@@ -302,7 +308,7 @@ void init_health_bar(state_t *state) {
   vector_t game_over_center = vec_multiply(0.5, vec_add(MIN, MAX));
   size_t game_over_w = MAX.x - MIN.x;
   size_t game_over_h = MAX.y - MIN.y;
-  state->game_over_body =
+  //state->game_over_body =
       shape_make_rectangle(game_over_w, game_over_h, INFINITY, COLOR_WHITE,
                            game_over_center, "game over");
 }
@@ -345,8 +351,9 @@ void restart_game(state_t *state) {
 
 // render game over screen
 void render_game_over(state_t *state) {
-  // asset_make_image_with_body(GAME_OVER_LOSE_BACKGROUND_PATH,
-  //                            state->game_over_body);
+  SDL_Texture *texture = sdl_get_image_texture(GAME_OVER_LOSE_BACKGROUND_PATH);
+  SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
+  sdl_render_image(texture, window);
 
   char final_time[64];
   sprintf(final_time, "Final Time: %d seconds", (int)(state->time_since_init));
@@ -363,8 +370,9 @@ void render_game_over(state_t *state) {
 }
 
 void render_game_over_win(state_t *state) {
-  asset_make_image_with_body(GAME_OVER_WIN_BACKGROUND_PATH,
-                             state->game_over_body);
+  SDL_Texture *texture = sdl_get_image_texture(GAME_OVER_WIN_BACKGROUND_PATH);
+  SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
+  sdl_render_image(texture, window);
 
   char final_time[64];
   sprintf(final_time, "Final Time: %d seconds", (int)(state->time_since_init));
@@ -380,7 +388,7 @@ void render_game_over_win(state_t *state) {
 
   char game_over_msg[] = "You WON! Press R to Restart or Q to Quit or Reload "
                          "the page for a new setup!";
-  SDL_Rect *msg_rect = sdl_get_rect(CENTER.x - 300, CENTER.y, 800, 40);
+  SDL_Rect *msg_rect = sdl_get_rect(CENTER.x - 300, CENTER.y, 650, 40);
   sdl_render_text(state->font, game_over_msg, SDL_FONT_COLOR, msg_rect);
 
   free(time_rect);
@@ -525,13 +533,13 @@ object_t objects[] = {
         .velocity = {0, 0},
     },
     {
-      .info = "ground spike",
-      .color = (color_t) {1, 0, 0},
-      .mass = 10,
-      .width = 20,
-      .height = 15,
-      .file_path = "assets/spike_sprite.png",
-      .velocity = {0, 0},
+        .info = "ground spike",
+        .color = (color_t){1, 0, 0},
+        .mass = 10,
+        .width = 20,
+        .height = 15,
+        .file_path = "assets/spike_sprite.png",
+        .velocity = {0, 0},
     },
     {
         .info = "bullet left",
@@ -613,7 +621,8 @@ void grass_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
   body_remove(body2);
 }
 
-void mud_handler(body_t *body1, body_t *body2, vector_t axis, void *aux, double force_const){
+void mud_handler(body_t *body1, body_t *body2, vector_t axis, void *aux,
+                 double force_const) {
   state_t *state = (state_t *)aux;
   state->dash_points++;
   body_remove(body2);
@@ -745,7 +754,8 @@ body_t *make_object(state_t *state, scene_t *scene, vector_t object_center,
                      0, NULL);
     break;
   case MUD:
-    create_collision(scene, state->player, body, mud_handler, (void *)state, 0, NULL);
+    create_collision(scene, state->player, body, mud_handler, (void *)state, 0,
+                     NULL);
     break;
   case BULLET_LEFT:
     for (size_t i = 0; i < scene_bodies(state->scene); i++) {
@@ -868,7 +878,8 @@ bool nothing_on_top_ground(state_t *state, body_t *body) {
   for (size_t i = 0; i < scene_bodies(state->scene); i++) {
     body_t *object = scene_get_body(state->scene, i);
     vector_t object_position = body_get_centroid(object);
-    if (object_position.x == body_position.x && object_position.y == PLATFORM_TILE_DIM * 1.5) {
+    if (object_position.x == body_position.x &&
+        object_position.y == PLATFORM_TILE_DIM * 1.5) {
       return false;
     }
   }
@@ -888,19 +899,20 @@ void generate_objects(state_t *state, scene_t *scene, double probability) {
                                                 objects[index].height / 2};
         body_t *body = make_object(state, scene, object_center, index);
       }
-    }
-    else if (strcmp(body_get_info(body), "tile") == 0 && center.y == PLATFORM_TILE_DIM/2 && nothing_on_top_ground(state, body)) {
-      vector_t object_center = {center.x, center.y + PLATFORM_TILE_DIM / 2 +
-                                                objects[GROUND_SPIKE_INDEX].height / 2};
-      body_t *spike = make_object(state, scene, object_center, GROUND_SPIKE_INDEX);
+    } else if (strcmp(body_get_info(body), "tile") == 0 &&
+               center.y == PLATFORM_TILE_DIM / 2 &&
+               nothing_on_top_ground(state, body)) {
+      vector_t object_center = {center.x,
+                                center.y + PLATFORM_TILE_DIM / 2 +
+                                    objects[GROUND_SPIKE_INDEX].height / 2};
+      body_t *spike =
+          make_object(state, scene, object_center, GROUND_SPIKE_INDEX);
     }
   }
 }
 
-
 list_t *generate_random_scenes(state_t *state) {
-  list_t *all_scenes = list_init(
-      NUM_RANDOM_SCENES, NULL); // should it be NULL? 
+  list_t *all_scenes = list_init(NUM_RANDOM_SCENES, NULL); // should it be NULL?
   for (size_t i = 0; i < NUM_RANDOM_SCENES; i++) {
     scene_t *scene = generate_scene(state);
     list_add(all_scenes, scene);
@@ -960,8 +972,7 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
       if (!state->is_ducking && state->prev_key_press == RIGHT_ARROW) {
         asset_replace(player, COW_DUCK);
         state->is_ducking = true;
-      }
-      else if (!state->is_ducking && state->prev_key_press == LEFT_ARROW) {
+      } else if (!state->is_ducking && state->prev_key_press == LEFT_ARROW) {
         asset_replace(player, COW_DUCK_FLIP);
         state->is_ducking = true;
       }
@@ -970,8 +981,7 @@ void on_key(char key, key_event_type_t type, double held_time, state_t *state) {
       if (state->dash_points > 0 && !state->is_dashing) {
         if (state->prev_key_press == RIGHT_ARROW) {
           vel.x = PLAYER_DEFAULT_SPEED * 2;
-        }
-        else if (state->prev_key_press == LEFT_ARROW) {
+        } else if (state->prev_key_press == LEFT_ARROW) {
           vel.x = PLAYER_DEFAULT_SPEED * -2;
         }
         state->is_dashing = true;
@@ -1053,8 +1063,9 @@ state_t *emscripten_init() {
   // generate_scene(state);
 
   state->font = TTF_OpenFont(FONT_PATH, TEXT_SIZE);
-  state->rect1 = sdl_get_rect(MIN.x+10, MIN.y + 50, TEXT_WIDTH, TEXT_HEIGHT);
-  state->rect2 = sdl_get_rect(MAX.x - TEXT_WIDTH - 10, MIN.y + 20, TEXT_WIDTH, TEXT_HEIGHT);
+  state->rect1 = sdl_get_rect(MIN.x + 10, MIN.y + 50, TEXT_WIDTH, TEXT_HEIGHT);
+  state->rect2 = sdl_get_rect(MAX.x - TEXT_WIDTH - 10, MIN.y + 20, TEXT_WIDTH,
+                              TEXT_HEIGHT);
   init_health_bar(state);
   // test spikes
   // vector_t spike_center = {.x = CENTER.x + 100, .y = 300};
@@ -1084,9 +1095,9 @@ void apply_gravity(state_t *state) {
 bool emscripten_main(state_t *state) {
   double dt = time_since_last_tick();
 
-  if (state->is_dashing){
+  if (state->is_dashing) {
     state->dash_timer -= dt;
-    if (state->dash_timer <= 0){
+    if (state->dash_timer <= 0) {
       state->is_dashing = false;
       vector_t current_vel = body_get_velocity(state->player);
       vector_t normal_vel = {current_vel.x / 2.0, current_vel.y};
@@ -1136,10 +1147,14 @@ bool emscripten_main(state_t *state) {
   // Check for state transitions
   if (state->current_state != state->previous_state) {
     if (state->current_state == GAME_OVER_LOSE) {
-      asset_make_image_with_body(GAME_OVER_LOSE_BACKGROUND_PATH, state->game_over_body);
+      SDL_Texture *texture = sdl_get_image_texture(GAME_OVER_LOSE_BACKGROUND_PATH);
+      SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
+      sdl_render_image(texture, window);
       state->game_over_asset_created = true;
     } else if (state->current_state == GAME_OVER_WIN) {
-      asset_make_image_with_body(GAME_OVER_WIN_BACKGROUND_PATH, state->game_over_body);
+      SDL_Texture *texture = sdl_get_image_texture(GAME_OVER_WIN_BACKGROUND_PATH);
+      SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
+      sdl_render_image(texture, window);
       state->game_over_asset_created = true;
     }
     state->previous_state = state->current_state;
@@ -1213,7 +1228,11 @@ bool emscripten_main(state_t *state) {
     char *info = (char *)body_get_info(asset_body);
     bool in_scene = false;
     for (size_t j = 0; j < scene_bodies(state->scene); j++) {
-      if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 || strcmp(info, "heart") == 0 || (strcmp(info, "game over") == 0 && (state->current_state == GAME_OVER_LOSE || state->current_state == GAME_OVER_WIN))) {
+      if (strcmp(info, "background") == 0 || strcmp(info, "health bar") == 0 ||
+          strcmp(info, "heart") == 0 ||
+          (strcmp(info, "game over") == 0 &&
+           (state->current_state == GAME_OVER_LOSE ||
+            state->current_state == GAME_OVER_WIN))) {
         in_scene = true;
       } else if (scene_get_body(state->scene, j) == asset_body) {
         in_scene = true;
@@ -1232,7 +1251,7 @@ bool emscripten_main(state_t *state) {
   sprintf(clock, "Time Elapsed: %d", (int)(state->time_since_init));
   sdl_render_text(state->font, clock, SDL_FONT_COLOR, state->rect1);
 
-  //dash points
+  // dash points
   char dash_display[32];
   sprintf(dash_display, "Dash Points: %d", state->dash_points);
   sdl_render_text(state->font, dash_display, SDL_FONT_COLOR, state->rect2);
@@ -1255,9 +1274,9 @@ void emscripten_free(state_t *state) {
       free(state->heart_rects[i]);
     }
   }
-  if (state->game_over_rect) {
-    free(state->game_over_rect);
-  }
+  //if (state->game_over_rect) {
+    //free(state->game_over_rect);
+  //}
   list_free(asset_get_asset_list());
   scene_free(state->scene);
   asset_cache_destroy();
