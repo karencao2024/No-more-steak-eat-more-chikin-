@@ -112,6 +112,7 @@ struct state {
   size_t scene_index;
 
   bool in_zone;
+  bool has_printed;
 
   double time_since_init;
 
@@ -308,9 +309,9 @@ void init_health_bar(state_t *state) {
   vector_t game_over_center = vec_multiply(0.5, vec_add(MIN, MAX));
   size_t game_over_w = MAX.x - MIN.x;
   size_t game_over_h = MAX.y - MIN.y;
-  //state->game_over_body =
-      shape_make_rectangle(game_over_w, game_over_h, INFINITY, COLOR_WHITE,
-                           game_over_center, "game over");
+  // state->game_over_body =
+  shape_make_rectangle(game_over_w, game_over_h, INFINITY, COLOR_WHITE,
+                       game_over_center, "game over");
 }
 
 // render health bar
@@ -355,18 +356,22 @@ void render_game_over(state_t *state) {
   SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
   sdl_render_image(texture, window);
 
-  char final_time[64];
-  sprintf(final_time, "Final Time: %d seconds", (int)(state->time_since_init));
+  if (!state->has_printed) {
+    char final_time[64];
+    sprintf(final_time, "Final Time: %d seconds \n", (int)(state->time_since_init));
 
-  SDL_Rect *time_rect = sdl_get_rect(CENTER.x - 100, CENTER.y - 50, 200, 40);
-  sdl_render_text(state->font, final_time, SDL_FONT_COLOR, time_rect);
+    printf(final_time);
+    //SDL_Rect *time_rect = sdl_get_rect(CENTER.x + 150, CENTER.y + 200, 200, 40);
+    //sdl_render_text(state->font, final_time, SDL_FONT_COLOR, time_rect);
 
-  char game_over_msg[] = "You LOST! Press R to Restart or Q to Quit!";
-  SDL_Rect *msg_rect = sdl_get_rect(CENTER.x - 200, CENTER.y, 400, 40);
-  sdl_render_text(state->font, game_over_msg, SDL_FONT_COLOR, msg_rect);
+    printf("You LOST! Press R to Restart or Q to Quit! \n");
+    //SDL_Rect *msg_rect = sdl_get_rect(CENTER.x + 100, CENTER.y + 300, 400, 40);
+    //sdl_render_text(state->font, game_over_msg, SDL_FONT_COLOR, msg_rect);
 
-  free(time_rect);
-  free(msg_rect);
+    //free(time_rect);
+    //free(msg_rect);
+    state->has_printed = true;
+  }
 }
 
 void render_game_over_win(state_t *state) {
@@ -374,25 +379,20 @@ void render_game_over_win(state_t *state) {
   SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
   sdl_render_image(texture, window);
 
-  char final_time[64];
-  sprintf(final_time, "Final Time: %d seconds", (int)(state->time_since_init));
+  if (!state->has_printed) {
+    char final_time[64];
+    sprintf(final_time, "Final Time: %d seconds \n", (int)(state->time_since_init));
+    printf(final_time);
 
-  char min_time[64];
-  sprintf(min_time, "Fastest Time: %d seconds", (int)(state->min_time));
+    char min_time[64];
+    sprintf(min_time, "Fastest Time: %d seconds \n", (int)(state->min_time));
+    printf(min_time);
 
-  SDL_Rect *time_rect = sdl_get_rect(CENTER.x - 100, CENTER.y - 50, 200, 40);
-  sdl_render_text(state->font, final_time, SDL_FONT_COLOR, time_rect);
-
-  SDL_Rect *min_rect = sdl_get_rect(CENTER.x - 100, CENTER.y - 100, 200, 40);
-  sdl_render_text(state->font, min_time, SDL_FONT_COLOR, min_rect);
-
-  char game_over_msg[] = "You WON! Press R to Restart or Q to Quit or Reload "
-                         "the page for a new setup!";
-  SDL_Rect *msg_rect = sdl_get_rect(CENTER.x - 300, CENTER.y, 650, 40);
-  sdl_render_text(state->font, game_over_msg, SDL_FONT_COLOR, msg_rect);
-
-  free(time_rect);
-  free(msg_rect);
+    printf("You WON! Press R to Restart or Q to Quit or Reload "
+                         "the page for a new setup! \n");
+    state->has_printed = true;
+    
+  }
 }
 
 void make_platform_tile(state_t *state, scene_t *scene, vector_t upper_left,
@@ -1035,6 +1035,7 @@ state_t *emscripten_init() {
   state->min_time = __DBL_MAX__;
   state->game_over_asset_created = false;
   state->previous_state = PLAYING;
+  state->has_printed = false;
 
   SDL_Rect window = {.x = MIN.x, .y = MIN.y, .w = MAX.x, .h = MAX.y};
   body_t *background = shape_make_rectangle(MAX.x, MAX.y, 10, PLATFORM_COLOR,
@@ -1147,12 +1148,14 @@ bool emscripten_main(state_t *state) {
   // Check for state transitions
   if (state->current_state != state->previous_state) {
     if (state->current_state == GAME_OVER_LOSE) {
-      SDL_Texture *texture = sdl_get_image_texture(GAME_OVER_LOSE_BACKGROUND_PATH);
+      SDL_Texture *texture =
+          sdl_get_image_texture(GAME_OVER_LOSE_BACKGROUND_PATH);
       SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
       sdl_render_image(texture, window);
       state->game_over_asset_created = true;
     } else if (state->current_state == GAME_OVER_WIN) {
-      SDL_Texture *texture = sdl_get_image_texture(GAME_OVER_WIN_BACKGROUND_PATH);
+      SDL_Texture *texture =
+          sdl_get_image_texture(GAME_OVER_WIN_BACKGROUND_PATH);
       SDL_Rect *window = sdl_get_rect(MIN.x, MIN.y, MAX.x, MAX.y);
       sdl_render_image(texture, window);
       state->game_over_asset_created = true;
@@ -1274,8 +1277,8 @@ void emscripten_free(state_t *state) {
       free(state->heart_rects[i]);
     }
   }
-  //if (state->game_over_rect) {
-    //free(state->game_over_rect);
+  // if (state->game_over_rect) {
+  // free(state->game_over_rect);
   //}
   list_free(asset_get_asset_list());
   scene_free(state->scene);
